@@ -1,7 +1,7 @@
 [workspace]
 authors = ["Pelayo Elvira Sánchez"]
 channels = ['conda-forge']
-name = "asturias-wildfire-mapping"
+name = "spain-wildfire-mapping"
 platforms = ['linux-64']
 version = "0.1.0"
 
