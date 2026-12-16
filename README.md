@@ -20,9 +20,27 @@
 | Burnt area perimeters | EFFIS (Copernicus) |
 | Active fires | NASA FIRMS, VIIRS 375 m (REST API) |
 | Imagery | Sentinel-2 L2A via STAC (Earth Search, AWS) |
-| Administrative boundaries | IGN (OGC API Features) |
+| Administrative boundaries | IGN/CNIG (GML, manual download) |
 | Buildings | Spanish Cadastre, INSPIRE Buildings (Atom feed) |
 | Buildings in the Basque Country and Navarre | Overture Maps (cloud GeoParquet) |
+
+## Manual download
+
+The administrative boundaries are the only data that have to be downloaded by hand, because the
+CNIG server rejects automatic downloads. The IGN OGC API serves the same boundaries, but the
+municipalities alone take about 700 MB and the connection is often dropped.
+
+1. Open this link in a browser (67 MB):
+   <https://centrodedescargas.cnig.es/CentroDescargas/documentos/atom/au/lineas_limite_gml.zip>
+2. Save the file as `data/raw/ign/lineas_limite_gml.zip`, without extracting it.
+3. Check it: `pixi run python -m src.ingest.ign`
+
+Version used here: downloaded on 2026-12-16, files dated 2026-12-09, SHA-256
+`aefe8b246f733b716f26a5424917db6ad546f17899d71895bb022c6b74a0ff5e`. A newer version also works; the
+check only shows a warning.
+
+Source: *Base de Datos de Límites Jurisdiccionales de España*, CC BY 4.0
+[ign.es](https://www.ign.es).
 
 ## Technologies
 

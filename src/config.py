@@ -25,6 +25,10 @@ EFFIS_BBOX_FILE = RAW_DIR / "effis" / "effis_asturias_bbox.parquet"
 # IGN municipal boundaries of Asturias, as served by the OGC API (CRS84)
 IGN_MUNICIPALITIES_FILE = RAW_DIR / "ign" / "municipalities_asturias.parquet"
 
+# Administrative boundaries of Spain (country, communities, provinces, municipalities):
+# official zip of the CNIG, downloaded by hand (see README, "Manual download")
+BOUNDARIES_ZIP = RAW_DIR / "ign" / "lineas_limite_gml.zip"
+
 # Cadastre buildings: one zip per municipality + an index table (codes, CRS, files)
 CATASTRO_DIR = RAW_DIR / "catastro"
 CATASTRO_INDEX_FILE = CATASTRO_DIR / "municipalities_index.csv"
@@ -67,6 +71,22 @@ IGN_COLLECTION = "administrativeunit"
 IGN_ASTURIAS_FILTER = {"codnut3": "ES120", "nationallevelname": "Municipio"}
 IGN_PAGE_LIMIT = 50  # features per request; the rest is fetched through "next" links
 ASTURIAS_N_MUNICIPALITIES = 78  # used to check the download is complete
+# Boundaries zip, listed in the IGN Atom service. The server rejects automatic
+# downloads, so it is saved from a browser and checked by src.ingest.ign
+BOUNDARIES_URL = (
+    "https://centrodedescargas.cnig.es/CentroDescargas/documentos/atom/au/"
+    "lineas_limite_gml.zip"
+)
+# Version used in the project (files dated 2026-12-09). The IGN updates the zip: a
+# different hash is only a warning
+BOUNDARIES_SHA256 = "aefe8b246f733b716f26a5424917db6ad546f17899d71895bb022c6b74a0ff5e"
+BOUNDARIES_CRS = "EPSG:4258"  # ETRS89 lon/lat
+BOUNDARIES_LAYERS = {  # level -> GML file inside the zip
+    "country": "au_AdministrativeUnit_1stOrder0.gml",
+    "community": "au_AdministrativeUnit_2ndOrder0.gml",
+    "province": "au_AdministrativeUnit_3rdOrder0.gml",
+    "municipality": "au_AdministrativeUnit_4thOrder0.gml",
+}
 CATASTRO_BU_ATOM_URL = (
     "https://www.catastro.hacienda.gob.es/INSPIRE/buildings/ES.SDGC.BU.atom.xml"
 )

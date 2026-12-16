@@ -1,21 +1,62 @@
-"""Extract: municipal boundaries of Asturias from the IGN OGC API Features.
+"""Extract: administrative boundaries from the IGN.
 
-The filter (Asturias, municipal level) is applied by the server and the pages
-are followed through the "next" links. Geometries are kept as served (CRS84).
+- Spain: official zip of the CNIG, downloaded by hand and checked here.
+- Asturias (pilot): municipalities from the OGC API Features. The filter is
+  applied by the server and the pages are followed through the "next" links.
+  Geometries are kept as served (CRS84).
 
-Run: pixi run python -m src.ingest.ign
+Run (checks the zip of Spain): pixi run python -m src.ingest.ign
 """
 
+import hashlib
 import logging
+import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 
 import geopandas as gpd
+import pyogrio
 import requests
 
 from src import config
 
 log = logging.getLogger(__name__)
+
+
+def check_boundaries_zip() -> Path:
+    """Check that the boundaries zip of the CNIG is in place, complete and as expected.
+
+    Returns the path of the zip.
+    """
+    path = config.BOUNDARIES_ZIP
+    if not path.exists():
+        raise FileNotFoundError(
+            f"Boundaries zip not found. Download it with a browser from\n"
+            f"  {config.BOUNDARIES_URL}\nand save it, without extracting it, as\n  {path}")
+
+    # A half-finished copy has no valid zip index, or has files with a wrong CRC
+    if not zipfile.is_zipfile(path):
+        raise ValueError(f"{path} is not a complete zip: copy or download it again")
+    with zipfile.ZipFile(path) as z:
+        damaged = z.testzip()
+        missing = set(config.BOUNDARIES_LAYERS.values()) - set(z.namelist())
+    if damaged:
+        raise ValueError(f"{path}: {damaged} is damaged, download the zip again")
+    if missing:
+        raise ValueError(f"{path}: missing files {sorted(missing)}")
+
+    for level, gml in config.BOUNDARIES_LAYERS.items():
+        info = pyogrio.read_info(f"/vsizip/{path}/{gml}", force_feature_count=True)
+        if info["crs"] != config.BOUNDARIES_CRS:
+            raise ValueError(f"{gml}: CRS is {info['crs']}, expected {config.BOUNDARIES_CRS}")
+        log.info("%s: %d units, %s", level, info["features"], info["crs"])
+
+    sha256 = hashlib.sha256(path.read_bytes()).hexdigest()
+    if sha256 != config.BOUNDARIES_SHA256:
+        log.warning("The zip is not the version used in the project (updated by the IGN?)")
+    else:
+        log.info("Boundaries zip OK, same version as in the project")
+    return path
 
 
 def fetch_pages(url: str, params: dict) -> tuple[list[dict], int | None]:
@@ -77,4 +118,4 @@ def fetch_ign_municipalities() -> Path:
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    fetch_ign_municipalities()
+    check_boundaries_zip()
