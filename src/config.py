@@ -76,6 +76,9 @@ CATASTRO_OFFICES = ("33", "52")
 # except Oviedo, which the Cadastre codes as 33900
 CATASTRO_TO_INE_EXCEPTIONS = {"33900": "33044"}
 STAC_URL = "https://earth-search.aws.element84.com/v1"
+# NASA FIRMS (active fires). The free key is read from .env (FIRMS_MAP_KEY), never
+# written here. The key is part of the request URL: do not log or print URLs.
+FIRMS_URL = "https://firms.modaps.eosdis.nasa.gov"
 
 # ---------------------------------------------------------------------------
 # Sentinel-2 severity (dNBR) parameters
