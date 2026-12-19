@@ -29,7 +29,7 @@ import pyogrio
 import requests
 
 from src import config
-from src.geo import area_ha, buffer_m, utm_epsg
+from src.ingest.effis import first_cut_zones
 from src.ingest.common import download_file, file_date
 
 log = logging.getLogger(__name__)
@@ -125,26 +125,13 @@ def cadastre_ine_table(state_zips: Path) -> Path:
 
 
 def download_list(effis_file: Path, codes_file: Path) -> Path:
-    """Municipalities to download: those touched by a fire of the period + 100 m.
+    """Municipalities to download: those touched by a fire of the first cut + 100 m.
 
-    Fires = EFFIS perimeters of 2017-2025 larger than 30 ha (whole perimeter)
-    that touch Spain, each buffered in its own UTM zone. This is a first cut,
-    wider than the inventory of Phase 3 (no 6.25 ha filter), so the download does
-    not depend on the finer criteria. Saved as CSV, one row per municipality.
+    The first cut (EFFIS 2017-2025, > 30 ha, touching Spain) is defined in
+    `first_cut_zones()`, shared with Overture. Saved as CSV, one row per unit.
     """
-    fires = gpd.read_parquet(effis_file)
-    year = pd.to_datetime(fires["FIREDATE"], format="mixed").dt.year
-    fires = fires[year.between(config.YEAR_START, config.YEAR_END)].copy()
-    epsg = utm_epsg(fires)
-    fires = fires[area_ha(fires, epsg) > config.MIN_FIRE_AREA_HA]
-    epsg = epsg[fires.index]
-
-    level = lambda name: gpd.read_parquet(config.BOUNDARIES_DIR / f"{name}.parquet").to_crs(fires.crs)
-    spain = level("country")
-    fires = fires[fires.intersects(spain.geometry.iloc[0])]
-    zones = gpd.GeoDataFrame({"fire": fires["id"], "area_ha": area_ha(fires, epsg[fires.index])},
-                             geometry=buffer_m(fires, config.EXPOSURE_BUFFER_M, epsg[fires.index]))
-
+    zones = first_cut_zones(effis_file)
+    level = lambda name: gpd.read_parquet(config.BOUNDARIES_DIR / f"{name}.parquet").to_crs(zones.crs)
     munis = level("municipality")
     munis["geometry"] = munis.make_valid()  # 5 invalid in the source, fixed only in memory
     munis["ine_code"] = munis["nationalCode"].astype(str).str.zfill(11).str[6:]
@@ -164,7 +151,7 @@ def download_list(effis_file: Path, codes_file: Path) -> Path:
 
     path = config.CATASTRO_DOWNLOAD_LIST
     out.to_csv(path, index=False)
-    log.info("%d fires -> %d units to download -> %s (%s)", len(fires), len(out), path,
+    log.info("%d fires -> %d units to download -> %s (%s)", len(zones), len(out), path,
              out.groupby(["kind", "cadastre"]).size().to_dict())
     return path
 

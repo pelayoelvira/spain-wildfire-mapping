@@ -10,10 +10,12 @@ Run: pixi run python -m src.ingest.effis
 import logging
 from pathlib import Path
 
+import geopandas as gpd
 import pandas as pd
 import pyogrio
 
 from src import config
+from src.geo import area_ha, buffer_m, utm_epsg
 from src.ingest.common import download_file, file_date
 
 log = logging.getLogger(__name__)
@@ -69,6 +71,30 @@ def extract_effis_bbox(zip_path: Path, boxes: dict[str, BBox], out: Path) -> Pat
     log.info("Saved %d perimeters to %s (%.1f MB, source downloaded %s)",
              len(fires), out, out.stat().st_size / 1e6, downloaded_at)
     return out
+
+
+def first_cut_zones(effis_file: Path) -> gpd.GeoDataFrame:
+    """Fires of the first cut, each with its 100 m strip, in EPSG:4326.
+
+    First cut = EFFIS perimeters of 2017-2025 larger than 30 ha (whole
+    perimeter, measured in its own UTM zone) that touch Spain. It is wider than
+    the inventory of Phase 3 (no 6.25 ha filter), so the downloads that depend on
+    it (Cadastre, Overture) do not depend on the finer criteria.
+    Columns: fire (EFFIS id), area_ha, utm_epsg, geometry (perimeter + 100 m).
+    """
+    fires = gpd.read_parquet(effis_file)
+    year = pd.to_datetime(fires["FIREDATE"], format="mixed").dt.year
+    fires = fires[year.between(config.YEAR_START, config.YEAR_END)].copy()
+    epsg = utm_epsg(fires)
+    fires["area_ha"] = area_ha(fires, epsg)
+    fires["utm_epsg"] = epsg
+    fires = fires[fires["area_ha"] > config.MIN_FIRE_AREA_HA]
+
+    spain = gpd.read_parquet(config.BOUNDARIES_DIR / "country.parquet").to_crs(fires.crs)
+    fires = fires[fires.intersects(spain.geometry.iloc[0])]
+    zones = buffer_m(fires, config.EXPOSURE_BUFFER_M, fires["utm_epsg"])
+    return gpd.GeoDataFrame({"fire": fires["id"], "area_ha": fires["area_ha"],
+                             "utm_epsg": fires["utm_epsg"]}, geometry=zones).reset_index(drop=True)
 
 
 def extract_effis_spain(zip_path: Path) -> Path:

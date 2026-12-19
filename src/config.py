@@ -141,6 +141,14 @@ CATASTRO_FORAL_URLS = {
 CATASTRO_FORAL_CRS = {"navarre": "EPSG:4258", "bizkaia": "EPSG:4258",
                       "alava": "EPSG:4258", "gipuzkoa": "EPSG:3042"}
 STAC_URL = "https://earth-search.aws.element84.com/v1"
+# Overture Maps buildings (contrast source in Navarre and the Basque Country):
+# cloud GeoParquet on S3, read in place with DuckDB. The release is taken from
+# the STAC catalog (only the last two releases stay online) and stored with the data.
+OVERTURE_STAC_URL = "https://stac.overturemaps.org/catalog.json"
+OVERTURE_BUILDINGS_S3 = "s3://overturemaps-us-west-2/release/{release}/theme=buildings/type=building/*"
+OVERTURE_S3_REGION = "us-west-2"
+OVERTURE_PROVINCES = ("01", "20", "31", "48")  # Álava, Gipuzkoa, Navarre, Bizkaia
+OVERTURE_DIR = RAW_DIR / "overture"
 # NASA FIRMS (active fires). The free key is read from .env (FIRMS_MAP_KEY), never
 # written here. The key is part of the request URL: do not log or print URLs.
 FIRMS_URL = "https://firms.modaps.eosdis.nasa.gov"
