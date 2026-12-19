@@ -107,6 +107,17 @@ STAC_URL = "https://earth-search.aws.element84.com/v1"
 # NASA FIRMS (active fires). The free key is read from .env (FIRMS_MAP_KEY), never
 # written here. The key is part of the request URL: do not log or print URLs.
 FIRMS_URL = "https://firms.modaps.eosdis.nasa.gov"
+FIRMS_SATELLITES = ("VIIRS_SNPP", "VIIRS_NOAA20", "VIIRS_NOAA21")  # + "_SP" / "_NRT"
+# Period downloaded: 2017-2025 plus the margins of the matching rule (1 day
+# before the start of a fire, 5 days after its end), rounded up to January 2026
+FIRMS_FIRST_DAY = "2016-12-31"
+FIRMS_LAST_DAY = "2026-01-31"
+FIRMS_DAYS_PER_REQUEST = 5  # maximum allowed by the API
+FIRMS_TRANSACTION_LIMIT = 5000  # per 10 minutes and key
+FIRMS_TRANSACTION_MARGIN = 500  # wait when the key gets this close to the limit
+FIRMS_DIR = RAW_DIR / "firms"
+FIRMS_CSV_DIR = FIRMS_DIR / "csv"  # one CSV per request (cache)
+FIRMS_HOTSPOTS_DIR = FIRMS_DIR / "hotspots"  # GeoParquet partitioned by year
 
 # ---------------------------------------------------------------------------
 # Sentinel-2 severity (dNBR) parameters
