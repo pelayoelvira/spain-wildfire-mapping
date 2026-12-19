@@ -23,12 +23,11 @@ EFFIS_SHP_IN_ZIP = "effis_layer/modis.ba.poly.shp"
 EFFIS_SPAIN_FILE = RAW_DIR / "effis" / "effis_spain_bbox.parquet"
 EFFIS_ASTURIAS_FILE = RAW_DIR / "effis" / "effis_asturias_bbox.parquet"  # pilot
 
-# IGN municipal boundaries of Asturias, as served by the OGC API (CRS84)
-IGN_MUNICIPALITIES_FILE = RAW_DIR / "ign" / "municipalities_asturias.parquet"
-
 # Administrative boundaries of Spain (country, communities, provinces, municipalities):
 # official zip of the CNIG, downloaded by hand (see README, "Manual download")
 BOUNDARIES_ZIP = RAW_DIR / "ign" / "lineas_limite_gml.zip"
+# One GeoParquet per level (country, community, province, municipality), untouched
+BOUNDARIES_DIR = RAW_DIR / "ign" / "boundaries"
 
 # Cadastre buildings: one zip per municipality + an index table (codes, CRS, files)
 CATASTRO_DIR = RAW_DIR / "catastro"
@@ -55,6 +54,7 @@ SPAIN_BBOXES = {
     "canaries": (-18.3, 27.5, -13.3, 29.5),
 }
 ASTURIAS_PROVINCE_CODE = "33"  # INE province code, prefix of municipality codes
+ASTURIAS_N_MUNICIPALITIES = 78  # used to check the pilot Cadastre feeds are complete
 
 # ---------------------------------------------------------------------------
 # Study criteria (see README / defense)
@@ -75,12 +75,10 @@ EFFIS_URL = (
     "https://forest-fire.emergency.copernicus.eu/downloads/"
     "data.request.form/effis_layer.zip"
 )
+# IGN OGC API Features: plan B for the boundaries, used only by notebook 04
+# (communities of Spain, exploration). The pipeline reads the CNIG zip.
 IGN_OGC_API_URL = "https://api-features.ign.es/"
 IGN_COLLECTION = "administrativeunit"
-# Filters applied by the server: NUTS3 code of Asturias and municipal level only
-IGN_ASTURIAS_FILTER = {"codnut3": "ES120", "nationallevelname": "Municipio"}
-IGN_PAGE_LIMIT = 50  # features per request; the rest is fetched through "next" links
-ASTURIAS_N_MUNICIPALITIES = 78  # used to check the download is complete
 # Boundaries zip, listed in the IGN Atom service. The server rejects automatic
 # downloads, so it is saved from a browser and checked by src.ingest.ign
 BOUNDARIES_URL = (

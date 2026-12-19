@@ -1,26 +1,32 @@
 """Extract: administrative boundaries from the IGN.
 
-- Spain: official zip of the CNIG, downloaded by hand and checked here.
-- Asturias (pilot): municipalities from the OGC API Features. The filter is
-  applied by the server and the pages are followed through the "next" links.
-  Geometries are kept as served (CRS84).
+- Spain: official zip of the CNIG, downloaded by hand, checked and saved as
+  one GeoParquet per level (country, community, province, municipality).
 
-Run (checks the zip of Spain): pixi run python -m src.ingest.ign
+The Asturias pilot read the municipalities from the IGN OGC API Features
+(commit 30ff5b6); that code was removed when Spain moved to the CNIG zip and
+stays in the Git history as plan B.
+
+Run (checks the zip of Spain and extracts it): pixi run python -m src.ingest.ign
 """
 
 import hashlib
 import logging
 import zipfile
-from datetime import datetime, timezone
+from datetime import datetime
 from pathlib import Path
 
 import geopandas as gpd
 import pyogrio
-import requests
 
 from src import config
 
 log = logging.getLogger(__name__)
+
+
+def sha256_of(path: Path) -> str:
+    """SHA-256 fingerprint of a file (identifies the exact version of a download)."""
+    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def check_boundaries_zip() -> Path:
@@ -51,71 +57,44 @@ def check_boundaries_zip() -> Path:
             raise ValueError(f"{gml}: CRS is {info['crs']}, expected {config.BOUNDARIES_CRS}")
         log.info("%s: %d units, %s", level, info["features"], info["crs"])
 
-    sha256 = hashlib.sha256(path.read_bytes()).hexdigest()
-    if sha256 != config.BOUNDARIES_SHA256:
+    if sha256_of(path) != config.BOUNDARIES_SHA256:
         log.warning("The zip is not the version used in the project (updated by the IGN?)")
     else:
         log.info("Boundaries zip OK, same version as in the project")
     return path
 
 
-def fetch_pages(url: str, params: dict) -> tuple[list[dict], int | None]:
-    """Get every feature of an OGC API items request, following "next" links.
+def extract_boundaries(zip_path: Path) -> dict[str, Path]:
+    """Save each administrative level of the CNIG zip as GeoParquet, untouched.
 
-    Returns the features and the `numberMatched` announced by the server.
+    All fields and geometries are kept as they come (EPSG:4258, `nationalCode`
+    as read by GDAL, invalid geometries not repaired). Returns {level: path of its GeoParquet file}.
     """
-    features, matched = [], None
-    while url:
-        r = requests.get(url, params=params, headers={"Accept": "application/geo+json"},
-                         timeout=120)
-        r.raise_for_status()
-        page = r.json()
-        features += page["features"]
-        matched = page.get("numberMatched", matched)
-        log.info("Page with %d features (%d of %s)", page.get("numberReturned", 0),
-                 len(features), matched)
-        url = next((link["href"] for link in page.get("links", []) if link["rel"] == "next"), None)
-        params = None  # the "next" link already carries the query parameters
-    return features, matched
+    sha256 = sha256_of(zip_path)
+    with zipfile.ZipFile(zip_path) as z:
+        dates = {i.filename: datetime(*i.date_time).date().isoformat() for i in z.infolist()}
 
-
-def fetch_ign_municipalities() -> Path:
-    """Download the municipalities of Asturias and save them as GeoParquet (CRS84).
-
-    Returns the path of the GeoParquet file.
-    """
-    url = f"{config.IGN_OGC_API_URL}collections/{config.IGN_COLLECTION}/items"
-    params = {"f": "json", "limit": config.IGN_PAGE_LIMIT, **config.IGN_ASTURIAS_FILTER}
-    features, matched = fetch_pages(url, params)
-
-    # Completeness: all pages read, and the expected number of municipalities
-    if len(features) != matched or len(features) != config.ASTURIAS_N_MUNICIPALITIES:
-        raise ValueError(f"Got {len(features)} features, server matched {matched}, "
-                         f"expected {config.ASTURIAS_N_MUNICIPALITIES}")
-
-    # OGC API serves CRS84 by default (lon/lat order, same datum as EPSG:4326)
-    munis = gpd.GeoDataFrame.from_features(features, crs="OGC:CRS84")
-    munis.insert(0, "id", [f["id"] for f in features])
-
-    # The server filter must have worked: one Asturias municipality per row
-    for field, value in config.IGN_ASTURIAS_FILTER.items():
-        if not (munis[field] == value).all():
-            raise ValueError(f"Unexpected values in {field}")
-    if munis["nationalcode"].duplicated().any():
-        raise ValueError("Duplicated municipality codes")
-
-    downloaded_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    munis.attrs.update({"source_url": url, "source_filter": str(config.IGN_ASTURIAS_FILTER),
-                        "source_downloaded_at": downloaded_at})
-
-    out = config.IGN_MUNICIPALITIES_FILE
-    out.parent.mkdir(parents=True, exist_ok=True)
-    munis.to_parquet(out)
-    log.info("Saved %d municipalities to %s (%s, downloaded %s)",
-             len(munis), out, munis.crs.to_string(), downloaded_at)
-    return out
+    config.BOUNDARIES_DIR.mkdir(parents=True, exist_ok=True)
+    out_files = {}
+    for level, gml in config.BOUNDARIES_LAYERS.items():
+        units = gpd.read_file(f"/vsizip/{zip_path}/{gml}", engine="pyogrio")
+        # Provenance in the GeoParquet metadata. The data date comes from the
+        # files inside the zip: the zip itself was copied by hand, so its own
+        # date is the date of the copy, not of the data.
+        units.attrs.update({
+            "source_url": config.BOUNDARIES_URL,
+            "source_file": gml,
+            "source_sha256": sha256,
+            "source_data_date": dates[gml],
+        })
+        out = config.BOUNDARIES_DIR / f"{level}.parquet"
+        units.to_parquet(out)
+        log.info("%s: %d units, %d invalid geometries kept -> %s (%.1f MB)", level,
+                 len(units), (~units.is_valid).sum(), out, out.stat().st_size / 1e6)
+        out_files[level] = out
+    return out_files
 
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    check_boundaries_zip()
+    extract_boundaries(check_boundaries_zip())
