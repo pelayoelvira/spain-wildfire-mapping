@@ -21,8 +21,8 @@
 | Active fires | NASA FIRMS, VIIRS 375 m (REST API) |
 | Imagery | Sentinel-2 L2A via STAC (Earth Search, AWS) |
 | Administrative boundaries | IGN/CNIG (GML, manual download) |
-| Buildings | Spanish Cadastre, INSPIRE Buildings (Atom feed) |
-| Buildings in the Basque Country and Navarre | Overture Maps (cloud GeoParquet) |
+| Buildings | Cadastres, INSPIRE Buildings (Atom feeds): State Cadastre, and the provincial cadastres of Navarre, Álava, Bizkaia and Gipuzkoa |
+| Buildings, contrast only (Navarre and the Basque Country) | Overture Maps (cloud GeoParquet, queried with DuckDB) |
 
 ## Manual download
 

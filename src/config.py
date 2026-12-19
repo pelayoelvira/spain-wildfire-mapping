@@ -17,10 +17,11 @@ RAW_DIR = DATA_DIR / "raw"  # downloads, untouched
 INTERIM_DIR = DATA_DIR / "interim"  # cleaned intermediate files
 PROCESSED_DIR = DATA_DIR / "processed"  # final tables, rasters, publication layers
 
-# EFFIS: full European archive (zip) and the Asturias bbox subset extracted from it
+# EFFIS: full European archive (zip) and the bbox subsets extracted from it
 EFFIS_ZIP = RAW_DIR / "effis" / "effis_layer.zip"
 EFFIS_SHP_IN_ZIP = "effis_layer/modis.ba.poly.shp"
-EFFIS_BBOX_FILE = RAW_DIR / "effis" / "effis_asturias_bbox.parquet"
+EFFIS_SPAIN_FILE = RAW_DIR / "effis" / "effis_spain_bbox.parquet"
+EFFIS_ASTURIAS_FILE = RAW_DIR / "effis" / "effis_asturias_bbox.parquet"  # pilot
 
 # IGN municipal boundaries of Asturias, as served by the OGC API (CRS84)
 IGN_MUNICIPALITIES_FILE = RAW_DIR / "ign" / "municipalities_asturias.parquet"
@@ -44,6 +45,15 @@ CRS_METRIC = "EPSG:25830"  # ETRS89 / UTM 30N: metres, for areas, buffers, dista
 # with a small margin. Used only as a coarse pre-filter (downloads, STAC
 # searches); the exact filter is done with the municipal boundaries.
 ASTURIAS_BBOX = (-7.25, 42.85, -4.45, 43.70)
+
+# Boxes of Spain in EPSG:4326, same order. Two boxes instead of one because a
+# single box from the Canaries to Catalonia would also take in most of Morocco.
+# They are only a first cut (Portugal, France and North Africa still get in);
+# the exact selection is done in Phase 3 with the IGN boundary of Spain.
+SPAIN_BBOXES = {
+    "mainland": (-9.5, 35.1, 4.5, 43.9),  # peninsula, Balearics, Ceuta, Melilla
+    "canaries": (-18.3, 27.5, -13.3, 29.5),
+}
 ASTURIAS_PROVINCE_CODE = "33"  # INE province code, prefix of municipality codes
 
 # ---------------------------------------------------------------------------
