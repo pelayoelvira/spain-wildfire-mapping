@@ -24,7 +24,17 @@
 | Buildings | Cadastres, INSPIRE Buildings (Atom feeds): State Cadastre, and the provincial cadastres of Navarre, Álava, Bizkaia and Gipuzkoa |
 | Buildings, contrast only (Navarre and the Basque Country) | Overture Maps (cloud GeoParquet, queried with DuckDB) |
 
-## Manual download
+## Before the first run
+
+Two things have to be set up by hand, only once. Everything else is downloaded by the code.
+
+### 1. NASA FIRMS key
+
+Request a free MAP_KEY at <https://firms.modaps.eosdis.nasa.gov/api/map_key/> and save it in a file
+named `.env` at the project root, with one line: `FIRMS_MAP_KEY=your_key`. The file is ignored by
+Git; never put the key in the code.
+
+### 2. Administrative boundaries (manual download)
 
 The administrative boundaries are the only data that have to be downloaded by hand, because the
 CNIG server rejects automatic downloads. The IGN OGC API serves the same boundaries, but the
