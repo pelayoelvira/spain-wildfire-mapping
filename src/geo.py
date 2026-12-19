@@ -1,4 +1,4 @@
-    """Small geographic helpers shared by several phases."""
+"""Small geographic helpers shared by several phases."""
 
 import geopandas as gpd
 import numpy as np
