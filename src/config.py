@@ -32,6 +32,10 @@ BOUNDARIES_DIR = RAW_DIR / "ign" / "boundaries"
 # Cadastre buildings: one zip per municipality + an index table (codes, CRS, files)
 CATASTRO_DIR = RAW_DIR / "catastro"
 CATASTRO_INDEX_FILE = CATASTRO_DIR / "municipalities_index.csv"
+CATASTRO_CODES_FILE = CATASTRO_DIR / "cadastre_ine_codes.csv"  # official code table
+CATASTRO_STATE_ZIPS_FILE = CATASTRO_DIR / "state_zips.csv"  # every zip in the state Atom
+CATASTRO_DOWNLOAD_LIST = CATASTRO_DIR / "download_list.csv"  # municipalities to download
+CATASTRO_FORAL_DIR = RAW_DIR / "catastro_foral"  # Navarre, Álava, Bizkaia, Gipuzkoa
 
 # ---------------------------------------------------------------------------
 # Coordinate reference systems
@@ -39,6 +43,14 @@ CATASTRO_INDEX_FILE = CATASTRO_DIR / "municipalities_index.csv"
 # Course rule: geographic CRS to store/exchange, projected CRS to measure.
 CRS_STORAGE = "EPSG:4326"  # WGS84 lon/lat, also what OGC API (CRS84) serves
 CRS_METRIC = "EPSG:25830"  # ETRS89 / UTM 30N: metres, for areas, buffers, distances
+# Measuring CRS of each fire: its own UTM zone (ETRS89; REGCAN95 in the Canaries),
+# chosen by the longitude of a point inside the perimeter (see src/geo.py)
+UTM_ZONES = (  # (western longitude limit, EPSG), from west to east
+    (-12.0, 4083),  # west of -12: Canaries, REGCAN95 / UTM 28N
+    (-6.0, 25829),  # ETRS89 / UTM 29N
+    (0.0, 25830),  # ETRS89 / UTM 30N
+)
+UTM_EAST = 25831  # east of 0: ETRS89 / UTM 31N
 
 # Bounding box of Asturias in EPSG:4326 (lon_min, lat_min, lon_max, lat_max),
 # with a small margin. Used only as a coarse pre-filter (downloads, STAC
@@ -54,7 +66,6 @@ SPAIN_BBOXES = {
     "canaries": (-18.3, 27.5, -13.3, 29.5),
 }
 ASTURIAS_PROVINCE_CODE = "33"  # INE province code, prefix of municipality codes
-ASTURIAS_N_MUNICIPALITIES = 78  # used to check the pilot Cadastre feeds are complete
 
 # ---------------------------------------------------------------------------
 # Study criteria (see README / defense)
@@ -98,11 +109,37 @@ BOUNDARIES_LAYERS = {  # level -> GML file inside the zip
 CATASTRO_BU_ATOM_URL = (
     "https://www.catastro.hacienda.gob.es/INSPIRE/buildings/ES.SDGC.BU.atom.xml"
 )
-# Asturias is split between two Cadastre territorial offices: 33 Oviedo, 52 Gijón
-CATASTRO_OFFICES = ("33", "52")
-# Cadastre code -> INE code: "33" + last 3 digits (checked against IGN names),
-# except Oviedo, which the Cadastre codes as 33900
-CATASTRO_TO_INE_EXCEPTIONS = {"33900": "33044"}
+# Cadastre code -> INE code where the official table (below) is not enough:
+# municipalities merged after the Cadastre split them (Oza-Cesuras 2013,
+# Cerdedo-Cotobade 2016: two zips each) and the shared land of Campoo y
+# Cabuérniga, which the IGN codes as 53072 (shared territory)
+CATASTRO_TO_INE_EXCEPTIONS = {
+    "15026": "15902", "15064": "15902",  # Cesuras, Oza dos Ríos -> Oza-Cesuras
+    "36011": "36902", "36012": "36902",  # Cerdedo, Cotobade -> Cerdedo-Cotobade
+    "39103": "53072",  # Comunidad de Campoo y Cabuérniga (not in the official table)
+}
+# Official Cadastre <-> INE code table, one request per province
+CATASTRO_CODES_URL = (
+    "https://ovc.catastro.meh.es/ovcservweb/OVCSWLocalizacionRC/"
+    "OVCCallejeroCodigos.asmx/ConsultaMunicipioCodigos"
+)
+# Territorial offices that are not a province: Cartagena, Gijón, Jerez, Vigo,
+# Ceuta, Melilla -> province whose codes they use
+CATASTRO_OFFICE_PROVINCE = {"51": "30", "52": "33", "53": "11", "54": "36", "55": "51", "56": "52"}
+# Provincial ("foral") cadastres: not in the state Cadastre, their own feeds
+CATASTRO_FORAL_PROVINCES = {"01": "alava", "20": "gipuzkoa", "31": "navarre", "48": "bizkaia"}
+# Their buildings zips (links in their Atom feeds, checked in notebook 06):
+# Navarre and Bizkaia one zip per municipality ({n} = last 3 digits of INE),
+# Álava (one GML per municipality inside) and Gipuzkoa one zip for the territory
+CATASTRO_FORAL_URLS = {
+    "navarre": ("https://filescartografia.navarra.es/2_CARTOGRAFIA_TEMATICA/2_7_CATASTRO/"
+                "2_7_3_INSPIRE_ATOM/2_7_3_2_BU/files/BU_Navarra_{n}.gml.zip"),
+    "bizkaia": "https://apli.bizkaia.eus/apps/Danok/INSPIRE/ES.BFA.BU.{n:03d}.zip",
+    "alava": "https://geo.araba.eus/deskargak/INSPIRE/BU/GML/4258/BU_4258_GML.zip",
+    "gipuzkoa": "https://b5m.gipuzkoa.eus/inspire/download/GML/ES.GFA.BU.zip",
+}
+CATASTRO_FORAL_CRS = {"navarre": "EPSG:4258", "bizkaia": "EPSG:4258",
+                      "alava": "EPSG:4258", "gipuzkoa": "EPSG:3042"}
 STAC_URL = "https://earth-search.aws.element84.com/v1"
 # NASA FIRMS (active fires). The free key is read from .env (FIRMS_MAP_KEY), never
 # written here. The key is part of the request URL: do not log or print URLs.
