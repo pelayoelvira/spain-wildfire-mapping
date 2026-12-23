@@ -47,6 +47,10 @@ FIRE_FIRMS_FILE = INTERIM_DIR / "fire_firms.parquet"  # FIRMS summary, one row p
 BUILDINGS_DIR = INTERIM_DIR / "buildings"
 BUILDINGS_OVERTURE_FILE = INTERIM_DIR / "buildings_overture.parquet"  # contrast only
 
+# DuckDB database: views over the GeoParquet files (no copy of the data)
+DATABASE_FILE = DATA_DIR / "wildfires.duckdb"
+AGGREGATES_DIR = PROCESSED_DIR / "aggregates"  # one row = one spatial unit (GeoParquet + CSV)
+
 # ---------------------------------------------------------------------------
 # Coordinate reference systems
 # ---------------------------------------------------------------------------
@@ -61,6 +65,9 @@ UTM_ZONES = (  # (western longitude limit, EPSG), from west to east
     (0.0, 25830),  # ETRS89 / UTM 30N
 )
 UTM_EAST = 25831  # east of 0: ETRS89 / UTM 31N
+# Area of whole regions (communities): one equal-area projection for all of them,
+# since a community can span two UTM zones (ETRS89 / LAEA Europe)
+CRS_EQUAL_AREA = "EPSG:3035"
 
 # Bounding box of Asturias in EPSG:4326 (lon_min, lat_min, lon_max, lat_max),
 # with a small margin. Used only as a coarse pre-filter (downloads, STAC
