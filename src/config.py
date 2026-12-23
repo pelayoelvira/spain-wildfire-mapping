@@ -37,6 +37,11 @@ CATASTRO_STATE_ZIPS_FILE = CATASTRO_DIR / "state_zips.csv"  # every zip in the s
 CATASTRO_DOWNLOAD_LIST = CATASTRO_DIR / "download_list.csv"  # municipalities to download
 CATASTRO_FORAL_DIR = RAW_DIR / "catastro_foral"  # Navarre, Álava, Bizkaia, Gipuzkoa
 
+# Harmonised tables of Phase 3 (common data model), in data/interim/.
+# data/processed/ is kept for results (exposure, severity, aggregates, final fires).
+FIRES_DIR = INTERIM_DIR / "fires"  # GeoParquet partitioned by year (year=YYYY/)
+FIRE_MUNICIPALITY_FILE = INTERIM_DIR / "fire_municipality.parquet"  # fire x unit, ha
+
 # ---------------------------------------------------------------------------
 # Coordinate reference systems
 # ---------------------------------------------------------------------------
@@ -73,10 +78,17 @@ ASTURIAS_PROVINCE_CODE = "33"  # INE province code, prefix of municipality codes
 YEAR_START = 2017  # first full year of Sentinel-2 A+B coverage
 YEAR_END = 2025
 # Size thresholds apply to the whole EFFIS perimeter (also the part outside
-# Asturias): a large fire is a physical event, regardless of borders. Areas
-# reported per municipality and the dNBR use only the part inside Asturias.
+# Spain): a large fire is a physical event, regardless of borders. Hectares
+# added up per municipality, province, community and for Spain, and the dNBR,
+# use only the part inside Spain.
 MIN_FIRE_AREA_HA = 30  # EFFIS mapping threshold: inventory
 LARGE_FIRE_AREA_HA = 500  # official large wildfire (GIF): severity analysis
+# One MODIS 250 m pixel. A perimeter needs at least this much inside Spain to be
+# in the inventory (below it, the overlap cannot be told apart from the position
+# error of the perimeter and of the boundary), and more than this much outside
+# to be cross-border (avoids coastline and border slivers)
+MIN_SPAIN_AREA_HA = 6.25
+CROSS_BORDER_TOLERANCE_HA = 6.25
 EXPOSURE_BUFFER_M = 100  # wildland-urban interface strip around the perimeter
 
 # ---------------------------------------------------------------------------

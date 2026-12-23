@@ -3,6 +3,7 @@
 import geopandas as gpd
 import numpy as np
 import pandas as pd
+import shapely
 
 from src import config
 
@@ -31,3 +32,23 @@ def area_ha(gdf: gpd.GeoDataFrame, epsg: pd.Series) -> pd.Series:
     """Area in hectares, each geometry in its own CRS."""
     parts = [g.to_crs(int(code)).area / 1e4 for code, g in gdf.groupby(epsg)]
     return pd.concat(parts).reindex(gdf.index)
+
+
+def valid_polygons(geoms: gpd.GeoSeries) -> gpd.GeoSeries:
+    """Repair invalid (multi)polygons and keep only their polygonal parts.
+
+    `make_valid` can return a collection with stray lines or points where a
+    polygon touched itself; they have no area, so only the polygons are kept.
+    Valid geometries are returned unchanged.
+    """
+    geoms = geoms.copy()
+    bad = ~geoms.is_valid
+    fixed = geoms[bad].make_valid()
+    polygons = [
+        shapely.MultiPolygon([p for p in shapely.get_parts(shapely.get_parts(g))
+                              if p.geom_type == "Polygon"])
+        if g.geom_type == "GeometryCollection" else g
+        for g in fixed
+    ]
+    geoms[bad] = polygons
+    return geoms
