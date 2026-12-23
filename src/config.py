@@ -41,6 +41,8 @@ CATASTRO_FORAL_DIR = RAW_DIR / "catastro_foral"  # Navarre, Álava, Bizkaia, Gip
 # data/processed/ is kept for results (exposure, severity, aggregates, final fires).
 FIRES_DIR = INTERIM_DIR / "fires"  # GeoParquet partitioned by year (year=YYYY/)
 FIRE_MUNICIPALITY_FILE = INTERIM_DIR / "fire_municipality.parquet"  # fire x unit, ha
+HOTSPOTS_DIR = INTERIM_DIR / "hotspots"  # GeoParquet partitioned by year (year=YYYY/)
+FIRE_FIRMS_FILE = INTERIM_DIR / "fire_firms.parquet"  # FIRMS summary, one row per fire
 
 # ---------------------------------------------------------------------------
 # Coordinate reference systems
@@ -90,6 +92,15 @@ LARGE_FIRE_AREA_HA = 500  # official large wildfire (GIF): severity analysis
 MIN_SPAIN_AREA_HA = 6.25
 CROSS_BORDER_TOLERANCE_HA = 6.25
 EXPOSURE_BUFFER_M = 100  # wildland-urban interface strip around the perimeter
+# FIRMS -> EFFIS matching (decided 2026-12-16, evidence in notebook 05): a hotspot
+# belongs to the nearest perimeter at <= one VIIRS pixel whose dates, widened
+# asymmetrically (fires are dated late more often than early), include its UTC day
+MATCH_MAX_DISTANCE_M = 375  # nominal VIIRS I-band pixel
+MATCH_DAYS_BEFORE = 1  # days before the EFFIS start date
+MATCH_DAYS_AFTER = 5  # days after the EFFIS end date
+AMBIGUOUS_GAP_M = 187.5  # half a pixel: the two nearest perimeters cannot be told apart
+FIRMS_STATIC_TYPE = 2  # FIRMS `type` of static land sources (industry): dropped
+DETECTION_DURATION_PERCENTILES = (5, 95)  # robust detection duration ignores isolated hotspots
 
 # ---------------------------------------------------------------------------
 # Data sources
