@@ -43,6 +43,9 @@ FIRES_DIR = INTERIM_DIR / "fires"  # GeoParquet partitioned by year (year=YYYY/)
 FIRE_MUNICIPALITY_FILE = INTERIM_DIR / "fire_municipality.parquet"  # fire x unit, ha
 HOTSPOTS_DIR = INTERIM_DIR / "hotspots"  # GeoParquet partitioned by year (year=YYYY/)
 FIRE_FIRMS_FILE = INTERIM_DIR / "fire_firms.parquet"  # FIRMS summary, one row per fire
+# Buildings have no year: partitioned by province (province=XX/), the unit exposure reads
+BUILDINGS_DIR = INTERIM_DIR / "buildings"
+BUILDINGS_OVERTURE_FILE = INTERIM_DIR / "buildings_overture.parquet"  # contrast only
 
 # ---------------------------------------------------------------------------
 # Coordinate reference systems
