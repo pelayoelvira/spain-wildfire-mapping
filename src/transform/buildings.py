@@ -20,6 +20,8 @@ Municipality of each building:
 
 Residential status: by use; without use, by dwellings (>= 1 yes, 0 no); with
 neither, "unknown" (never "no"). Ruins are kept and flagged (`condition`).
+Year of construction (`year_built`): state cadastre and Navarre `beginning`, Álava
+`dateOfConstruction`; missing in Bizkaia (empty) and Gipuzkoa (no field).
 
 Run: pixi run python -m src.transform.buildings
 """
@@ -51,11 +53,14 @@ USE_CLASSES = {
     "4_2_retail": "retail",
     "4_3_publicServices": "public_services",
 }
-FIELDS = ["localId", "currentUse", "numberOfDwellings", "conditionOfConstruction"]
+FIELDS = ["localId", "currentUse", "numberOfDwellings", "conditionOfConstruction", "beginning"]
+# Álava gives the construction date as dateOfConstruction/DateOfEvent/anyPoint, which GDAL
+# names "anyPoint" (its renovation date gets the long name "dateOfRenovation|...|anyPoint")
+YEAR_FIELD_ALIASES = {"anyPoint": "beginning"}
 UNIT_COLUMNS = ["unit_code", "unit_kind", "ine_code", "unit_name", "province_code",
                 "province_name", "ccaa_code", "ccaa_name"]
 COLUMNS = ["building_id", "source", "cadastre", *UNIT_COLUMNS, "current_use", "use_class",
-           "residential", "n_dwellings", "condition", "geometry"]
+           "residential", "n_dwellings", "condition", "year_built", "geometry"]
 MIN_IN_PROVINCE = 0.98  # share of buildings that must fall in their own province
 
 
@@ -76,9 +81,11 @@ def read_zip(zip_path: Path) -> gpd.GeoDataFrame:
     parts = []
     for gml in building_gmls(zip_path):
         src = f"/vsizip/{zip_path}/{gml}"
-        fields = pyogrio.read_info(src, layer="Building")["fields"]
+        fields = list(pyogrio.read_info(src, layer="Building")["fields"])
+        aliases = {a: f for a, f in YEAR_FIELD_ALIASES.items() if a in fields and f not in fields}
         gdf = pyogrio.read_dataframe(src, layer="Building", use_arrow=True,
-                                     columns=[f for f in FIELDS if f in fields])
+                                     columns=[f for f in FIELDS if f in fields] + list(aliases))
+        gdf = gdf.rename(columns=aliases)
         for f in FIELDS:
             if f not in gdf:
                 gdf[f] = None
@@ -109,7 +116,14 @@ def common_model(gdf: gpd.GeoDataFrame, cadastre: str, id_prefix: str | None = N
     out["n_dwellings"] = pd.to_numeric(gdf["numberOfDwellings"], errors="coerce").astype("Int64")
     out["condition"] = text(gdf["conditionOfConstruction"])
     out["residential"] = residential_status(out["current_use"], out["n_dwellings"])
+    out["year_built"] = construction_year(gdf["beginning"])
     return out
+
+
+def construction_year(s: pd.Series) -> pd.Series:
+    """Year of the construction date (text or datetime); '--01-01' (no year) -> missing."""
+    year = pd.to_numeric(text(s.astype("string")).str[:4], errors="coerce").astype("Int64")
+    return year.mask(year > pd.Timestamp.now().year)  # a year in the future is not a date
 
 
 def residential_status(use: pd.Series, dwellings: pd.Series) -> pd.Series:
@@ -224,6 +238,7 @@ def overture_buildings(raw_file: Path, units: gpd.GeoDataFrame) -> gpd.GeoDataFr
                   ["yes", "no"], "unknown"), index=out.index, dtype="string")
     out["n_dwellings"] = pd.array([pd.NA] * len(out), dtype="Int64")  # not in Overture
     out["condition"] = pd.NA
+    out["year_built"] = pd.array([pd.NA] * len(out), dtype="Int64")  # not in Overture
     out["dataset"] = text(raw["dataset"])  # original source: OSM, IGN, Microsoft...
     out = clean_geometries(out, "overture")
     out["unit_code"] = by_position(out, units)
@@ -266,6 +281,11 @@ def check(out: Path) -> pd.DataFrame:
                round(100 * avg((condition = 'ruin')::int), 2) AS pct_ruin
         FROM {src} GROUP BY ccaa_name ORDER BY buildings DESC""").df()
     log.info("Checked %d buildings, all ids unique", n)
+    years = con.sql(f"""
+        SELECT cadastre, count(*) AS buildings, round(100 * avg((year_built IS NULL)::int), 2)
+               AS pct_no_year, min(year_built) AS min_year, max(year_built) AS max_year
+        FROM {src} GROUP BY cadastre ORDER BY buildings DESC""").df()
+    log.info("Year of construction by cadastre:\n%s", years.to_string(index=False))
     return summary
 
 

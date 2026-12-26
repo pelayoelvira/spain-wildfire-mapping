@@ -50,6 +50,7 @@ BUILDINGS_OVERTURE_FILE = INTERIM_DIR / "buildings_overture.parquet"  # contrast
 # DuckDB database: views over the GeoParquet files (no copy of the data)
 DATABASE_FILE = DATA_DIR / "wildfires.duckdb"
 AGGREGATES_DIR = PROCESSED_DIR / "aggregates"  # one row = one spatial unit (GeoParquet + CSV)
+EXPOSURE_DIR = PROCESSED_DIR / "exposure"  # buildings exposed per fire (Phase 5)
 
 # ---------------------------------------------------------------------------
 # Coordinate reference systems
@@ -102,6 +103,7 @@ LARGE_FIRE_AREA_HA = 500  # official large wildfire (GIF): severity analysis
 MIN_SPAIN_AREA_HA = 6.25
 CROSS_BORDER_TOLERANCE_HA = 6.25
 EXPOSURE_BUFFER_M = 100  # wildland-urban interface strip around the perimeter
+EXPOSURE_BUFFER_QUAD_SEGS = 64  # segments per quarter circle of the strip (default 16): smoother arcs
 # FIRMS -> EFFIS matching (decided 2026-12-16, evidence in notebook 05): a hotspot
 # belongs to the nearest perimeter at <= one VIIRS pixel whose dates, widened
 # asymmetrically (fires are dated late more often than early), include its UTC day
