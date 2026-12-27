@@ -51,6 +51,7 @@ BUILDINGS_OVERTURE_FILE = INTERIM_DIR / "buildings_overture.parquet"  # contrast
 DATABASE_FILE = DATA_DIR / "wildfires.duckdb"
 AGGREGATES_DIR = PROCESSED_DIR / "aggregates"  # one row = one spatial unit (GeoParquet + CSV)
 EXPOSURE_DIR = PROCESSED_DIR / "exposure"  # buildings exposed per fire (Phase 5)
+SEVERITY_DIR = PROCESSED_DIR / "severity"  # dNBR raster + statistics per large fire (Phase 4)
 
 # ---------------------------------------------------------------------------
 # Coordinate reference systems
@@ -202,10 +203,12 @@ FIRMS_HOTSPOTS_DIR = FIRMS_DIR / "hotspots"  # GeoParquet partitioned by year
 # ---------------------------------------------------------------------------
 # Sentinel-2 severity (dNBR) parameters
 # ---------------------------------------------------------------------------
-# Collection 1 L2A: reprocessed, consistent archive. Reflectance scale/offset
-# must be read from each item's raster:bands metadata (offset can be -0.1
-# for processing baseline >= 04.00), not hard-coded.
+# Collection 1 L2A, used in the pilot (notebook 02).
 STAC_COLLECTION = "sentinel-2-c1-l2a"
+# Earth Search has almost no Collection 1 scenes for 2017 and 2022 (123 of the 290
+# large fires cannot use it), so severity uses the older L2A archive for every fire:
+# one single source. Scale and offset are read from the metadata of each scene.
+SEVERITY_COLLECTION = "sentinel-2-l2a"
 S2_RESOLUTION_M = 20  # native resolution of B8A and B12, no resampling needed
 # Earth Search asset names: B8A = narrow NIR, B12 = SWIR2, SCL = scene classes.
 S2_BANDS = {"nir": "nir08", "swir2": "swir22", "scl": "scl"}
@@ -227,11 +230,11 @@ MIN_VALID_FRACTION = 0.5  # share of valid SCL pixels in the fire bbox to use a 
 #   give a high dNBR and a false "high severity" pixel.
 SCL_VALID_CLASSES = [2, 4, 5, 6]
 
-# Time windows for the median composites, in days relative to the fire date
-# (EFFIS start date). Pre: the weeks just before the fire. Post: skip the first
-# days (fire may still be active, smoke) and cover the following weeks, before
-# vegetation regrowth hides the burn. Checked on Valdés 2023: 5 usable dates in
-# each window.
+# Time windows for the median composites, in days. Pre: counted from the start of
+# the fire (the earlier of the EFFIS start and the first FIRMS detection). Post:
+# counted from its end (the later of the EFFIS end and the last detection), so no
+# image of a fire that is still growing gets in. The first days are skipped (smoke)
+# and the window ends before vegetation regrowth hides the burn.
 PRE_FIRE_WINDOW_DAYS = (-60, -1)
 POST_FIRE_WINDOW_DAYS = (10, 70)
 
