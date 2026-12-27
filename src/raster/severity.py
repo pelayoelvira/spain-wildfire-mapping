@@ -16,7 +16,6 @@ Run: python -m src.raster.severity [fire_id ...] [--force]   (no ids = all large
 import argparse
 import json
 import logging
-import os
 import time
 import warnings
 from datetime import date
@@ -38,17 +37,19 @@ from src import config
 
 log = logging.getLogger(__name__)
 
-# GDAL settings to read COGs over HTTP: no folder listing, joined ranges, retries,
-# and time limits (seconds) so that a stuck connection cannot block a long run
-os.environ.update({
-    "GDAL_DISABLE_READDIR_ON_OPEN": "EMPTY_DIR",
-    "GDAL_HTTP_MULTIRANGE": "YES",
-    "GDAL_HTTP_MERGE_CONSECUTIVE_RANGES": "YES",
-    "GDAL_HTTP_MAX_RETRY": "5",
-    "GDAL_HTTP_RETRY_DELAY": "2",
-    "GDAL_HTTP_CONNECTTIMEOUT": "20",
-    "GDAL_HTTP_TIMEOUT": "120",
-})
+# GDAL settings to read COGs over HTTP, with time limits (seconds) so that a stuck
+# read ends in an error and the batch goes on. They are given to odc-stac because its
+# own defaults (10 retries) replace the environment variables. GDAL makes about 6
+# attempts per file and repeats them with each retry: one retry means about 12
+# minutes at worst.
+odc.stac.configure_rio(
+    cloud_defaults=True,  # no folder listing, joined ranges
+    GDAL_HTTP_MULTIRANGE="YES",
+    GDAL_HTTP_MAX_RETRY="1",
+    GDAL_HTTP_RETRY_DELAY="2",
+    GDAL_HTTP_CONNECTTIMEOUT="30",
+    GDAL_HTTP_TIMEOUT="60",
+)
 # raised inside odc-stac while reprojecting, does not affect the result
 warnings.filterwarnings("ignore", category=NotGeoreferencedWarning)
 
