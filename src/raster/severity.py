@@ -18,6 +18,7 @@ import json
 import logging
 import time
 import warnings
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from pathlib import Path
 
@@ -27,6 +28,7 @@ import odc.stac
 import pandas as pd
 import pystac
 import pystac_client
+import rasterio
 import rioxarray  # noqa: F401  (adds the .rio accessor)
 import shapely
 import xarray as xr
@@ -42,14 +44,10 @@ log = logging.getLogger(__name__)
 # own defaults (10 retries) replace the environment variables. GDAL makes about 6
 # attempts per file and repeats them with each retry: one retry means about 12
 # minutes at worst.
-odc.stac.configure_rio(
-    cloud_defaults=True,  # no folder listing, joined ranges
-    GDAL_HTTP_MULTIRANGE="YES",
-    GDAL_HTTP_MAX_RETRY="1",
-    GDAL_HTTP_RETRY_DELAY="2",
-    GDAL_HTTP_CONNECTTIMEOUT="30",
-    GDAL_HTTP_TIMEOUT="60",
-)
+GDAL_HTTP = {"GDAL_HTTP_MULTIRANGE": "YES", "GDAL_HTTP_MAX_RETRY": "1",
+             "GDAL_HTTP_RETRY_DELAY": "2", "GDAL_HTTP_CONNECTTIMEOUT": "30",
+             "GDAL_HTTP_TIMEOUT": "60"}
+odc.stac.configure_rio(cloud_defaults=True, **GDAL_HTTP)  # no folder listing, joined ranges
 # raised inside odc-stac while reprojecting, does not affect the result
 warnings.filterwarnings("ignore", category=NotGeoreferencedWarning)
 
@@ -116,13 +114,51 @@ def date_table(scl: xr.DataArray) -> pd.DataFrame:
 def scale_offset(item: pystac.Item, band: str) -> tuple[float, float]:
     """Scale and offset that turn the digital numbers of a band into reflectance.
 
-    The metadata of recent scenes gives an offset of -0.1, but when
-    `boa_offset_applied` is true Earth Search has already applied it to the pixels:
-    applying it again would subtract it twice.
+    Recent scenes give an offset of -0.1 that must be applied only once. In
+    `sentinel-2-l2a`, `boa_offset_applied` says whether Earth Search has already applied
+    it to the pixels, but from 2022-02-28 on some scenes say "no" by mistake: from that
+    date the offset is always taken as applied (checked for every year, 2022-2025).
     """
     raster = item.assets[band].extra_fields["raster:bands"][0]
-    applied = item.properties.get("earthsearch:boa_offset_applied", False)
+    applied = item.properties.get("earthsearch:boa_offset_applied", False) or (
+        item.collection_id == "sentinel-2-l2a"
+        and item.datetime.date() >= config.S2_OFFSET_APPLIED_FROM)
     return raster["scale"], 0.0 if applied else raster["offset"]
+
+
+def reflectance_problem(item: pystac.Item) -> str | None:
+    """Reason why the reflectance of a scene looks impossible, or None.
+
+    Reads a reduced copy of the whole SWIR2 tile, where there are always dark pixels:
+    many negative values mean that the offset was subtracted twice, and a high minimum
+    that it was not subtracted.
+    """
+    scale, offset = scale_offset(item, SWIR2)
+    try:
+        with rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR", **GDAL_HTTP), \
+                rasterio.open(item.assets[SWIR2].href) as src:
+            pixels = src.read(1, out_shape=(src.height // 8, src.width // 8))
+    except rasterio.errors.RasterioError as error:
+        return f"not checked ({error})"
+    reflectance = pixels[pixels > 0] * scale + offset
+    if reflectance.size == 0:
+        return None
+    negative, minimum = float((reflectance < 0).mean()), float(reflectance.min())
+    if negative > config.MAX_NEGATIVE_FRACTION:
+        return f"{100 * negative:.1f} % negative reflectance: offset subtracted twice?"
+    if minimum > config.MAX_DARKEST_REFLECTANCE:
+        return f"minimum reflectance {minimum:.3f}: offset not subtracted?"
+    return None
+
+
+def check_reflectance(items: list[pystac.Item]) -> dict[str, str]:
+    """Log the scenes with impossible reflectance; it never stops the run."""
+    with ThreadPoolExecutor(8) as pool:
+        reasons = pool.map(reflectance_problem, items)
+        problems = {item.id: why for item, why in zip(items, reasons) if why}
+    for scene, why in problems.items():
+        log.warning("CHECK %s: %s", scene, why)
+    return problems
 
 
 def daily_scale_offset(items: list[pystac.Item], band: str) -> dict[date, tuple[float, float]]:
@@ -217,6 +253,11 @@ def compute_fire(fire: pd.Series, collection: str = config.SEVERITY_COLLECTION
             missing.append(f"no usable dates {name}-fire ({len(table)} candidates)")
     if missing:
         return record | {"status": "no_severity", "reason": "; ".join(missing)}, None
+
+    used = [i for name in items for i in items[name] if i.datetime.date() in usable[name]]
+    t0 = time.time()
+    record["reflectance_warnings"] = check_reflectance(used)
+    record["seconds"]["check"] = round(time.time() - t0, 1)
 
     t0 = time.time()
     nbr = {name: median_nbr(items[name], scl[name], usable[name]) for name in items}

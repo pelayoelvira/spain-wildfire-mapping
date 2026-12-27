@@ -4,6 +4,7 @@ Every threshold, CRS, path and URL used by the pipeline lives here, so that
 changing a criterion (e.g. the 100 m exposure buffer) means editing one line.
 """
 
+from datetime import date
 from pathlib import Path
 
 # ---------------------------------------------------------------------------
@@ -209,6 +210,13 @@ STAC_COLLECTION = "sentinel-2-c1-l2a"
 # large fires cannot use it), so severity uses the older L2A archive for every fire:
 # one single source. Scale and offset are read from the metadata of each scene.
 SEVERITY_COLLECTION = "sentinel-2-l2a"
+# From this day on its pixels always include the reflectance offset, even if the metadata
+# of some scenes say they do not (checked with overlapping tiles, dark pixels and c1).
+S2_OFFSET_APPLIED_FROM = date(2022, 2, 28)
+# Safety check of each scene (whole tile, SWIR2). Right scenes tested: minimum <= 0.06;
+# scenes with the offset still in the pixels: >= 0.099.
+MAX_NEGATIVE_FRACTION = 0.001
+MAX_DARKEST_REFLECTANCE = 0.09
 S2_RESOLUTION_M = 20  # native resolution of B8A and B12, no resampling needed
 # Earth Search asset names: B8A = narrow NIR, B12 = SWIR2, SCL = scene classes.
 S2_BANDS = {"nir": "nir08", "swir2": "swir22", "scl": "scl"}
