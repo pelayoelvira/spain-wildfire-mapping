@@ -1,13 +1,14 @@
 """DuckDB database over the harmonised GeoParquet tables + territorial aggregates.
 
 The database holds only views: the data stay in the GeoParquet files of
-data/interim/ and data/processed/exposure/ (and the IGN boundaries in data/raw/),
-and DuckDB reads them on each query, with partition pruning on `year` and `province`.
+data/interim/ and data/processed/ (and the IGN boundaries in data/raw/), and DuckDB
+reads them on each query, with partition pruning on `year` and `province`.
 
 Outputs:
 - data/wildfires.duckdb: views fires, fire_municipality, fire_firms, hotspots,
   buildings, buildings_overture, buildings_exposed, fire_exposure,
-  overture_exposed, ccaa, provinces, municipalities;
+  overture_exposed, fire_severity, fires_final (final table with every source), ccaa,
+  provinces, municipalities;
 - data/processed/aggregates/, for three levels (ccaa, province, municipality):
   <level>_year.{parquet,csv}: one row per unit and year;
   <level>.{parquet,csv}: one row per unit with the 2017-2025 totals, incl. the land
@@ -85,6 +86,8 @@ def build_database(db_file: Path = config.DATABASE_FILE) -> Path:
         "buildings_exposed": parquet(config.EXPOSURE_DIR / "buildings_exposed", "year", "INTEGER"),
         "fire_exposure": parquet(config.EXPOSURE_DIR / "fire_exposure.parquet"),
         "overture_exposed": parquet(config.EXPOSURE_DIR / "overture_exposed.parquet"),
+        "fire_severity": parquet(config.FIRE_SEVERITY_FILE),
+        "fires_final": parquet(config.FINAL_FIRES_DIR, "year", "INTEGER"),
     }
     with duckdb.connect(str(db_file)) as con:
         con.sql("INSTALL spatial; LOAD spatial")

@@ -50,6 +50,7 @@ BUILDINGS_OVERTURE_FILE = INTERIM_DIR / "buildings_overture.parquet"  # contrast
 
 # DuckDB database: views over the GeoParquet files (no copy of the data)
 DATABASE_FILE = DATA_DIR / "wildfires.duckdb"
+FINAL_FIRES_DIR = PROCESSED_DIR / "fires"  # final table: one row per fire, all sources (Phase 4.4)
 AGGREGATES_DIR = PROCESSED_DIR / "aggregates"  # one row = one spatial unit (GeoParquet + CSV)
 EXPOSURE_DIR = PROCESSED_DIR / "exposure"  # buildings exposed per fire (Phase 5)
 SEVERITY_DIR = PROCESSED_DIR / "severity"  # dNBR raster + statistics per large fire (Phase 4)
