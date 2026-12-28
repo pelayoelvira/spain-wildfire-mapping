@@ -262,6 +262,8 @@ RELIABILITY_MEDIUM_MAX_MISSING_PCT = 5
 SEVERITY_MAX_MISSING_PCT = 50  # above it the figures describe less than half the fire
 RELIABILITY_MIN_AREA_SPAIN_HA = MIN_FIRE_AREA_HA  # little data below the inventory size
 FIRE_SEVERITY_FILE = SEVERITY_DIR / "fire_severity.parquet"  # one row per large fire
+STAC_DIR = SEVERITY_DIR / "stac"  # static STAC catalog of our own dNBR rasters
+STAC_RESULTS_COLLECTION = "severity-dnbr"
 
 # ---------------------------------------------------------------------------
 # Figures
