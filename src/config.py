@@ -252,6 +252,17 @@ POST_FIRE_WINDOW_DAYS = (10, 70)
 DNBR_BINS = [0.10, 0.27, 0.44, 0.66]
 DNBR_CLASS_NAMES = ["unburnt", "low", "moderate-low", "moderate-high", "high"]
 
+# Reliability of the severity of each fire (our own limits, not a standard).
+# high: >= 2 usable dates before and after, < 20 % of the burnt area without data;
+# medium: a single date in some window, but < 5 % without data; low: the rest, and
+# fires with < 30 ha in Spain; none: no usable dates, or > 50 % without data.
+RELIABILITY_MIN_DATES = 2  # with two dates a cloud missed by the SCL can be noticed
+RELIABILITY_HIGH_MAX_MISSING_PCT = 20
+RELIABILITY_MEDIUM_MAX_MISSING_PCT = 5
+SEVERITY_MAX_MISSING_PCT = 50  # above it the figures describe less than half the fire
+RELIABILITY_MIN_AREA_SPAIN_HA = MIN_FIRE_AREA_HA  # little data below the inventory size
+FIRE_SEVERITY_FILE = SEVERITY_DIR / "fire_severity.parquet"  # one row per large fire
+
 # ---------------------------------------------------------------------------
 # Figures
 # ---------------------------------------------------------------------------
