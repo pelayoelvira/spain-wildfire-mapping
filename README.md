@@ -24,6 +24,8 @@
 | Buildings | Cadastres, INSPIRE Buildings (Atom feeds): State Cadastre, and the provincial cadastres of Navarre, Álava, Bizkaia and Gipuzkoa |
 | Buildings, contrast only (Navarre and the Basque Country) | Overture Maps (cloud GeoParquet, queried with DuckDB) |
 
+Terms of use and how to cite them: [Data licences and citation](#data-licences-and-citation).
+
 ## Before the first run
 
 Two things have to be set up by hand, only once. Everything else is downloaded by the code.
@@ -49,9 +51,6 @@ Version used here: downloaded on 2026-12-16, files dated 2026-12-09, SHA-256
 `aefe8b246f733b716f26a5424917db6ad546f17899d71895bb022c6b74a0ff5e`. A newer version also works; the
 check only shows a warning.
 
-Source: *Base de Datos de Límites Jurisdiccionales de España*, CC BY 4.0
-[ign.es](https://www.ign.es).
-
 ## Technologies
 
 - **Acquisition:** Atom feeds, REST APIs, STAC
@@ -70,6 +69,27 @@ Source: *Base de Datos de Límites Jurisdiccionales de España*, CC BY 4.0
 ├── qgis_plugin/   # QGIS plugin
 └── docs/          # figures and documentation
 ```
+
+## Data licences and citation
+
+Each source keeps its own terms. The data are not included in this repository; the code downloads
+them from the official services. Terms checked on 2026-12-28.
+
+| Source | Terms | Citation |
+|---|---|---|
+| EFFIS burnt areas | [CC BY 4.0](https://forest-fire.emergency.copernicus.eu/about-effis/data-license), indicating the changes | EFFIS/Wildfire Database, © European Union, 1995–2026. Downloaded on 2026-12-08 |
+| NASA FIRMS, VIIRS 375 m | Open data; acknowledgement requested | We acknowledge the use of data from NASA's [FIRMS](https://earthdata.nasa.gov/firms), part of NASA's LANCE and ESDIS. Algorithm: Schroeder et al. (2014), [doi:10.1016/j.rse.2013.12.008](https://doi.org/10.1016/j.rse.2013.12.008) |
+| Copernicus Sentinel-2 | [Free, full and open access](https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice); notice required | Contains modified Copernicus Sentinel data 2017–2025. Accessed through Earth Search (Element 84) on AWS |
+| State Cadastre (buildings) | [Own licence](https://www.catastro.hacienda.gob.es/webinspire/documentos/Licencia.pdf): derived products are allowed, **redistributing the original data is not** | Dirección General del Catastro |
+| Cadastre of Navarre | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Gobierno de Navarra |
+| Cadastre of Álava | No conditions apply | Diputación Foral de Álava |
+| Cadastre of Bizkaia | Free access, citing the owner | © Bizkaiko Foru Aldundia |
+| Cadastre of Gipuzkoa | CC BY-SA (dataset), citing the owner | © Gipuzkoa Provincial Council |
+| IGN/CNIG boundaries | [CC BY 4.0](https://www.ign.es/web/ign/portal/politica-datos) | Obra derivada de Base de Datos de Límites Jurisdiccionales de España 2026 CC-BY 4.0 [ign.es](https://www.ign.es) |
+| Overture Maps, buildings | [ODbL](https://docs.overturemaps.org/attribution/) | © OpenStreetMap contributors, Overture Maps Foundation, [overturemaps.org](https://overturemaps.org). Release 2026-12-16.0, accessed on 2026-12-19. In the study area it also includes Microsoft (ODbL) and IGN (CC BY 4.0) buildings |
+
+The results of this project are derived products: they are not official statistics nor cadastral
+cartography.
 
 ## Author
 
