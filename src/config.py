@@ -272,6 +272,7 @@ STAC_RESULTS_COLLECTION = "severity-dnbr"
 PUBLICATION_FILE = PROCESSED_DIR / "publication" / "wildfires.gpkg"  # one layer per collection
 # Community outlines drawn with less detail, only to serve them fast (figures unchanged)
 PUBLICATION_SIMPLIFY_M = 200
+API_URL = "http://localhost:5000"  # pygeoapi, started with "pixi run serve"
 
 # ---------------------------------------------------------------------------
 # Figures

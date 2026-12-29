@@ -51,6 +51,37 @@ Version used here: downloaded on 2026-12-16, files dated 2026-12-09, SHA-256
 `aefe8b246f733b716f26a5424917db6ad546f17899d71895bb022c6b74a0ff5e`. A newer version also works; the
 check only shows a warning.
 
+## OGC API (pygeoapi)
+
+The results are served as OGC API – Features collections: `fires` (one per fire), `ccaa` (totals
+2017–2025 by autonomous community) and `ccaa_year` (by community and year). They are read from a
+GeoPackage built from the final tables.
+
+```bash
+pixi run python -m src.storage.publication   # build the GeoPackage (only once, or after new results)
+pixi run serve                               # start the server; stop it with Ctrl+C
+```
+
+Then open <http://localhost:5000>. If the server runs in WSL, `localhost` also works from Windows
+a few seconds after starting. Some requests:
+
+| Request | Answer |
+|---|---|
+| `/collections/fires/items?year=2023` | Fires of 2023 |
+| `/collections/fires/items?year=2023&ccaa_name=Principado de Asturias` | Fires of 2023 in Asturias |
+| `/collections/fires/items?bbox=-6.8,43.2,-6.3,43.6` | Fires that touch a box |
+| `/collections/fires/items/ES-2023-214617` | One fire by its id |
+| `/collections/ccaa_year/items/03-2023` | Asturias in 2023 |
+
+Add `f=json` to get GeoJSON instead of a web page. Filter by `year`: the standard `datetime`
+parameter has no effect with this data source. With the server running,
+`pixi run test` compares the answers with the final tables (pytest).
+
+In QGIS: *Layer > Add Layer > Add WFS / OGC API – Features Layer*, new connection with the URL
+`http://localhost:5000` and version *OGC API – Features*.
+
+![Fires of 2023 in Asturias served by pygeoapi](docs/screenshots/pygeoapi_fires_asturias_2023.png)
+
 ## Technologies
 
 - **Acquisition:** Atom feeds, REST APIs, STAC
@@ -67,6 +98,7 @@ check only shows a warning.
 ├── dags/          # Apache Airflow DAG
 ├── pygeoapi/      # OGC API configuration
 ├── qgis_plugin/   # QGIS plugin
+├── tests/         # tests of the OGC API (pytest)
 └── docs/          # figures and documentation
 ```
 

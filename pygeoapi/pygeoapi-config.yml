@@ -1,0 +1,106 @@
+# pygeoapi: serves the layers of the publication GeoPackage as OGC API Features collections.
+# Start it from the project root with:  pixi run serve   (then http://localhost:5000)
+
+server:
+  bind:
+    host: 127.0.0.1  # the address really used is the one in the "serve" task (pixi.toml)
+    port: 5000
+  url: http://localhost:5000  # start of every link in the answers
+  mimetype: application/json; charset=UTF-8
+  encoding: utf-8
+  language: en-US
+  limits:
+    default_items: 50  # features per page when the request has no "limit"
+    max_items: 1000  # all the fires together are 45 MB of JSON: they are sent by pages
+    on_exceed: throttle
+  map:
+    url: https://tile.openstreetmap.org/{z}/{x}/{y}.png
+    attribution: '&copy; <a href="https://openstreetmap.org/copyright">OpenStreetMap contributors</a>'
+
+logging:
+  level: ERROR
+
+metadata:
+  identification:
+    title: Wildfires in Spain 2017-2025
+    description: >-
+      Wildfires larger than 30 ha: EFFIS perimeters with active fires (NASA FIRMS), burn
+      severity (Sentinel-2) and exposed buildings (cadastres), and totals by autonomous
+      community. Derived product: not official statistics nor cadastral cartography.
+    keywords: [wildfires, burn severity, building exposure, Spain]
+    keywords_type: theme
+    terms_of_service: >-
+      EFFIS/Wildfire Database, © European Union, 1995-2026 (CC BY 4.0).
+      NASA FIRMS, part of NASA's LANCE and ESDIS.
+      Contains modified Copernicus Sentinel data 2017-2025.
+      Dirección General del Catastro; Gobierno de Navarra; Diputación Foral de Álava;
+      © Bizkaiko Foru Aldundia; © Gipuzkoa Provincial Council.
+      Obra derivada de Base de Datos de Límites Jurisdiccionales de España 2026 CC-BY 4.0 ign.es.
+      © OpenStreetMap contributors, Overture Maps Foundation.
+    url: http://localhost:5000
+  license:
+    name: Derived product; each source keeps its own terms (see the project README)
+    url: https://github.com/pelayoelvira/spain-wildfire-mapping#data-licences-and-citation
+  provider:
+    name: Pelayo Elvira Sánchez
+  contact:
+    name: Pelayo Elvira Sánchez
+
+resources:
+  fires:
+    type: collection
+    title: Wildfires, one per fire event
+    description: >-
+      2,705 fires larger than 30 ha with at least 6.25 ha burnt in Spain. Whole EFFIS perimeter,
+      hotspots, exposed buildings and dwellings, and dNBR severity of the fires > 500 ha.
+      Filters: year, ccaa_name, province_name, is_large (1/0), severity_reliability...
+    keywords: [wildfires, EFFIS, FIRMS, Sentinel-2]
+    links: []
+    extents: &extents
+      spatial:
+        bbox: [-18.2, 27.6, 4.4, 43.9]
+        crs: http://www.opengis.net/def/crs/OGC/1.3/CRS84
+      temporal:
+        begin: 2017-01-01T00:00:00Z
+        end: 2025-12-31T23:59:59Z
+    providers:
+      - type: feature
+        name: SQLiteGPKG
+        data: data/processed/publication/wildfires.gpkg
+        id_field: fire_id
+        table: fires
+        title_field: main_municipality
+
+  ccaa:
+    type: collection
+    title: Autonomous communities, totals 2017-2025
+    description: >-
+      Fires, burnt hectares, hotspots and exposed buildings of each community. Each building
+      counts once in the whole period. Outlines simplified to 200 m for display.
+    keywords: [wildfires, autonomous communities]
+    links: []
+    extents: *extents
+    providers:
+      - type: feature
+        name: SQLiteGPKG
+        data: data/processed/publication/wildfires.gpkg
+        id_field: ccaa_code
+        table: ccaa
+        title_field: ccaa_name
+
+  ccaa_year:
+    type: collection
+    title: Autonomous communities by year
+    description: >-
+      Same figures for each community and year, with zeros where nothing burnt. Id: community
+      code and year (03-2023). Filters: year, ccaa_name. Outlines simplified to 200 m.
+    keywords: [wildfires, autonomous communities, time series]
+    links: []
+    extents: *extents
+    providers:
+      - type: feature
+        name: SQLiteGPKG
+        data: data/processed/publication/wildfires.gpkg
+        id_field: ccaa_year_id
+        table: ccaa_year
+        title_field: ccaa_year_id
