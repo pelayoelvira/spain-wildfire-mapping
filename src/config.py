@@ -267,6 +267,13 @@ STAC_DIR = SEVERITY_DIR / "stac"  # static STAC catalog of our own dNBR rasters
 STAC_RESULTS_COLLECTION = "severity-dnbr"
 
 # ---------------------------------------------------------------------------
+# Publication (pygeoapi)
+# ---------------------------------------------------------------------------
+PUBLICATION_FILE = PROCESSED_DIR / "publication" / "wildfires.gpkg"  # one layer per collection
+# Community outlines drawn with less detail, only to serve them fast (figures unchanged)
+PUBLICATION_SIMPLIFY_M = 200
+
+# ---------------------------------------------------------------------------
 # Figures
 # ---------------------------------------------------------------------------
 # Fire perimeter style on imagery: cyan line with a black halo
