@@ -82,6 +82,24 @@ In QGIS: *Layer > Add Layer > Add WFS / OGC API – Features Layer*, new connect
 
 ![Fires of 2023 in Asturias served by pygeoapi](docs/screenshots/pygeoapi_fires_asturias_2023.png)
 
+## QGIS plugin
+
+*Wildfire viewer* shows the fires of one autonomous community and year, coloured by the class of
+their mean dNBR (grey: no severity), with the figures of the community and of the selected fire.
+It needs QGIS 3.34 or later and the server running (`pixi run serve`).
+
+1. Pack it: `pixi run plugin` writes `data/processed/publication/wildfire_viewer.zip`.
+2. In QGIS: *Plugins > Manage and Install Plugins > Install from ZIP*.
+3. Press the *Wildfire viewer* button, choose a community and a year, and press *Load fires*.
+4. Click on a fire to see its figures.
+
+The address of the API is in the settings, at the bottom of the panel. The folder of the severity
+rasters is not used yet.
+
+![Fires of 2023 in Asturias in the QGIS plugin](docs/screenshots/qgis_plugin_asturias_2023.png)
+
+*Background map: © OpenStreetMap contributors.*
+
 ## Technologies
 
 - **Acquisition:** Atom feeds, REST APIs, STAC

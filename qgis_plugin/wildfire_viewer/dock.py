@@ -1,27 +1,209 @@
-"""Side panel of the plugin. For now, only its two settings, which QGIS remembers."""
+"""Side panel of the plugin: choose a community and a year, load its fires and read their figures."""
 
-from qgis.core import QgsSettings
+from qgis.core import (
+    NULL,
+    Qgis,
+    QgsCategorizedSymbolRenderer,
+    QgsCoordinateTransform,
+    QgsFillSymbol,
+    QgsProject,
+    QgsProperty,
+    QgsRectangle,
+    QgsRendererCategory,
+    QgsSettings,
+    QgsSymbolLayer,
+    QgsVectorLayer,
+)
 from qgis.gui import QgsDockWidget, QgsFileWidget
-from qgis.PyQt.QtWidgets import QFormLayout, QGroupBox, QLineEdit, QVBoxLayout, QWidget
+from qgis.PyQt.QtWidgets import (
+    QComboBox,
+    QFormLayout,
+    QGroupBox,
+    QLabel,
+    QLineEdit,
+    QPushButton,
+    QScrollArea,
+    QVBoxLayout,
+    QWidget,
+)
+
+from .severity import CLASSES, NO_SEVERITY, NO_SEVERITY_COLOR, class_expression
 
 API_KEY = "wildfire_viewer/api_url"
 FOLDER_KEY = "wildfire_viewer/raster_folder"
 DEFAULT_API = "http://localhost:5000"
 
+# Written here because they do not change: the panel opens even if the server is off
+COMMUNITIES = [
+    "Andalucía", "Aragón", "Canarias", "Cantabria", "Castilla y León", "Castilla-La Mancha",
+    "Cataluña/Catalunya", "Ciudad Autónoma de Ceuta", "Ciudad Autónoma de Melilla",
+    "Comunidad de Madrid", "Comunidad Foral de Navarra", "Comunitat Valenciana", "Extremadura",
+    "Galicia", "Illes Balears", "La Rioja", "País Vasco/Euskadi", "Principado de Asturias",
+    "Región de Murcia",
+]
+YEARS = range(2017, 2026)
+
+
+def number(value, decimals: int = 0) -> str:
+    """Number with thousands separator, or a dash if there is no data."""
+    return "-" if value == NULL else f"{value:,.{decimals}f}"
+
 
 class WildfireDock(QgsDockWidget):
-    """Panel with the address of the API and the folder of the severity rasters."""
+    """Panel with the selector, the figures and the settings."""
 
     def __init__(self, iface):
         super().__init__("Wildfire viewer", iface.mainWindow())
         self.setObjectName("WildfireViewerDock")  # QGIS uses it to remember the position
         self.iface = iface
+        self.layer_id = ""  # the fires layer on the map
+
+        self.community = QComboBox()
+        self.community.addItems(COMMUNITIES)
+        self.year = QComboBox()
+        self.year.addItems([str(year) for year in YEARS])
+        button = QPushButton("Load fires")
+        button.clicked.connect(self.load_fires)
+        self.summary = QLabel("Choose a community and a year.")
+        self.fire = QLabel()
+        for label in (self.summary, self.fire):
+            label.setWordWrap(True)
 
         content = QWidget()
         layout = QVBoxLayout(content)
-        layout.addWidget(self.settings_box())
+        for widget in (self.community, self.year, button, self.summary, self.fire):
+            layout.addWidget(widget)
         layout.addStretch()
-        self.setWidget(content)
+        layout.addWidget(self.settings_box())
+        scroll = QScrollArea()  # nothing is cut when the panel is small
+        scroll.setWidgetResizable(True)
+        scroll.setWidget(content)
+        self.setWidget(scroll)
+
+    # Loading
+
+    def api_layer(self, collection: str, name: str) -> QgsVectorLayer:
+        """Collection of the API filtered by community and year.
+
+        QGIS sends the filter to the server and goes through all the pages of the answer.
+        """
+        layer = QgsVectorLayer(f"url='{self.api_url()}' typename='{collection}'", name, "OAPIF")
+        if layer.isValid():
+            layer.setSubsetString(f"\"ccaa_name\"='{self.community.currentText()}' "
+                                  f"AND \"year\"={self.year.currentText()}")
+        return layer
+
+    def load_fires(self):
+        """Replace the fires on the map with those of the chosen community and year."""
+        place = f"{self.community.currentText()} {self.year.currentText()}"
+        self.summary.setText(f"Loading {place}...")
+        self.summary.repaint()  # QGIS waits a few seconds for the answer
+        layer = self.api_layer("fires", f"Fires {place}")
+        if not layer.isValid():
+            self.summary.setText(f"The API does not answer at {self.api_url()}. "
+                                 "Start it with: pixi run serve")
+            return
+        fires = list(layer.getFeatures())  # reads every page
+        totals = next(self.api_layer("ccaa_year", "totals").getFeatures(), None)
+        if totals is None or len(fires) != totals["n_fires"]:
+            self.summary.setText(f"{place}: the download is not complete, try again.")
+            return
+
+        QgsProject.instance().removeMapLayer(self.layer_id)  # nothing happens if it is not there
+        self.layer_id = ""
+        self.fire.setText("")
+        self.show_totals(place, totals)
+        if not fires:
+            return
+        self.color_by_severity(layer)
+        layer.selectionChanged.connect(self.show_fire)
+        QgsProject.instance().addMapLayer(layer)
+        self.layer_id = layer.id()
+        self.zoom_to(layer, fires)
+        self.iface.setActiveLayer(layer)
+        self.iface.actionSelect().trigger()  # ready to click on a fire
+        self.fire.setText("Click on a fire to see its figures.")
+
+    def color_by_severity(self, layer: QgsVectorLayer):
+        """Colour each perimeter by the class of its mean dNBR; grey if it has no severity."""
+        colors = [(name, color) for name, _, color, _ in CLASSES]
+        categories = []
+        for name, color in colors + [(NO_SEVERITY, NO_SEVERITY_COLOR)]:
+            symbol = QgsFillSymbol.createSimple({"color": color, "outline_color": "#404040",
+                                                 "outline_width": "0.2"})
+            categories.append(QgsRendererCategory(name, symbol, name))
+        layer.setRenderer(QgsCategorizedSymbolRenderer(class_expression(), categories))
+
+        # QGIS paints the selected fire yellow, like one more class: keep its colour, thicker outline
+        symbol = QgsFillSymbol.createSimple({"outline_color": "#404040", "outline_width": "1"})
+        names_colors = ", ".join(f"'{category.label()}', '{category.symbol().color().name()}'"
+                                 for category in categories)
+        symbol.symbolLayer(0).setDataDefinedProperty(
+            QgsSymbolLayer.Property.FillColor,
+            QgsProperty.fromExpression(f"map_get(map({names_colors}), {class_expression()})"))
+        selection = layer.selectionProperties()
+        selection.setSelectionSymbol(symbol)
+        selection.setSelectionRenderingMode(Qgis.SelectionRenderingMode.CustomSymbol)
+
+    def zoom_to(self, layer: QgsVectorLayer, fires: list):
+        """Show all the fires, in the CRS of the map."""
+        extent = QgsRectangle()
+        for fire in fires:
+            extent.combineExtentWith(fire.geometry().boundingBox())
+        canvas = self.iface.mapCanvas()
+        to_map = QgsCoordinateTransform(layer.crs(), canvas.mapSettings().destinationCrs(),
+                                        QgsProject.instance())
+        extent = to_map.transformBoundingBox(extent)
+        extent.scale(1.1)
+        canvas.setExtent(extent)
+        canvas.refresh()
+
+    # Figures
+
+    def show_totals(self, place: str, row):
+        """Figures of the community in that year."""
+        self.summary.setText(
+            f"<b>{place}</b><br>"
+            f"Fires: {number(row['n_fires'])} ({number(row['n_large'])} over 500 ha)<br>"
+            f"Burnt area: {number(row['burnt_ha'])} ha<br>"
+            f"Hotspots: {number(row['n_hotspots'])}<br>"
+            f"Exposed buildings: {number(row['n_buildings_exposed'])}<br>"
+            f"Exposed dwellings: {number(row['n_dwellings_exposed'])}<br>"
+            "<i>Hectares, hotspots and buildings are those inside the community, also from fires "
+            "that burnt mostly in a neighbouring one.</i>")
+
+    def show_fire(self):
+        """Figures of the fire selected on the map."""
+        layer = QgsProject.instance().mapLayer(self.layer_id)
+        selected = layer.selectedFeatures() if layer else []
+        if len(selected) != 1:
+            self.fire.setText("Select one fire to see its figures.")
+            return
+        row = selected[0]
+        dates = " to ".join(row[field].toString("yyyy-MM-dd") for field in ("start_date", "end_date"))
+        self.fire.setText(
+            f"<b>{row['main_municipality'] or 'Shared land'}</b> ({row['fire_id']})<br>"
+            f"{dates}<br>"
+            f"Area: {number(row['area_total_ha'])} ha ({number(row['area_spain_ha'])} in Spain)<br>"
+            f"Hotspots: {number(row['n_hotspots'])}, "
+            f"detected during {number(row['detection_duration_h'])} h<br>"
+            f"Exposed buildings: {number(row['n_buildings_exposed'])}<br>"
+            f"Exposed dwellings: {number(row['n_dwellings_exposed'])}<br>"
+            + self.severity_text(row))
+
+    def severity_text(self, row) -> str:
+        """Mean dNBR, share of each class and reliability, or why there is no severity."""
+        if not row["is_large"]:
+            return "Severity: not computed (500 ha or less)"
+        if row["severity_dnbr_mean"] == NULL:
+            return f"No severity: {row['severity_reliability_reason']}"
+        shares = "".join(f"<br><span style='background-color:{color}'>&nbsp;&nbsp;&nbsp;</span> {name}: "
+                         f"{number(row[field], 1)} %" for name, _, color, field in CLASSES)
+        return (f"Mean dNBR: {number(row['severity_dnbr_mean'], 3)}{shares}<br>"
+                f"Reliability: {row['severity_reliability']} "
+                f"({row['severity_reliability_reason']})")
+
+    # Settings
 
     def settings_box(self) -> QGroupBox:
         """The two settings, saved as soon as they change."""
