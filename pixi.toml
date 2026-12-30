@@ -11,6 +11,8 @@ version = "0.1.0"
 serve = { cmd = "pygeoapi openapi generate $PYGEOAPI_CONFIG --output-file $PYGEOAPI_OPENAPI && flask --app pygeoapi.flask_app run --host 127.0.0.1 --port 5000", env = { PYGEOAPI_CONFIG = "pygeoapi/pygeoapi-config.yml", PYGEOAPI_OPENAPI = "data/processed/publication/openapi.yml" } }
 # Tests of the OGC API; the server must be running ("pixi run serve" in another terminal)
 test = "python -m pytest tests -v"
+# ZIP of the QGIS plugin, to install it with "Plugins > Install from ZIP"
+plugin = "python -m zipfile -c data/processed/publication/wildfire_viewer.zip qgis_plugin/wildfire_viewer"
 
 [dependencies]
 python = "3.12.*"
