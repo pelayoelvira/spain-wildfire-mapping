@@ -12,6 +12,7 @@ from qgis.core import (
     QgsCategorizedSymbolRenderer,
     QgsColorRampShader,
     QgsCoordinateTransform,
+    QgsFeatureRequest,
     QgsFillSymbol,
     QgsProject,
     QgsProperty,
@@ -148,10 +149,17 @@ class WildfireDock(QgsDockWidget):
         colors = [(name, color) for name, _, color, _ in CLASSES]
         categories = []
         for name, color in colors + [(NO_SEVERITY, NO_SEVERITY_COLOR)]:
-            symbol = QgsFillSymbol.createSimple({"color": color, "outline_color": "#404040",
-                                                 "outline_width": "0.2"})
+            # the outline is measured on the screen: a tiny fire is still seen as a dot
+            small = name == NO_SEVERITY
+            symbol = QgsFillSymbol.createSimple({"color": color,
+                                                 "outline_color": color if small else "#404040",
+                                                 "outline_width": "0.7" if small else "0.2"})
             categories.append(QgsRendererCategory(name, symbol, name))
-        layer.setRenderer(QgsCategorizedSymbolRenderer(class_expression(), categories))
+        renderer = QgsCategorizedSymbolRenderer(class_expression(), categories)
+        renderer.setOrderBy(QgsFeatureRequest.OrderBy(
+            [QgsFeatureRequest.OrderByClause("is_large", True)]))  # large fires on top
+        renderer.setOrderByEnabled(True)
+        layer.setRenderer(renderer)
 
     def mark_selected(self, layer: QgsVectorLayer, filled: bool):
         """Thicker outline for the selected fire, with the colour of its class or without fill.
@@ -162,6 +170,9 @@ class WildfireDock(QgsDockWidget):
                                              "style": "solid" if filled else "no"})
         symbol.symbolLayer(0).setDataDefinedProperty(
             QgsSymbolLayer.Property.FillColor, QgsProperty.fromExpression(color_expression()))
+        symbol.symbolLayer(0).setDataDefinedProperty(  # a dark outline is not seen on dark grey
+            QgsSymbolLayer.Property.StrokeColor,
+            QgsProperty.fromExpression("if(\"severity_dnbr_mean\" IS NULL, 'cyan', '#404040')"))
         selection = layer.selectionProperties()
         selection.setSelectionSymbol(symbol)
         selection.setSelectionRenderingMode(Qgis.SelectionRenderingMode.CustomSymbol)
@@ -248,13 +259,14 @@ class WildfireDock(QgsDockWidget):
             self.fire.setText("Select one fire to see its figures.")
             return
         row = selected[0]
+        duration = (f", detected during {number(row['detection_duration_h'])} h"
+                    if row["n_hotspots"] else "")
         dates = " to ".join(row[field].toString("yyyy-MM-dd") for field in ("start_date", "end_date"))
         self.fire.setText(
             f"<b>{row['main_municipality'] or 'Shared land'}</b> ({row['fire_id']})<br>"
             f"{dates}<br>"
             f"Area: {number(row['area_total_ha'])} ha ({number(row['area_spain_ha'])} in Spain)<br>"
-            f"Hotspots: {number(row['n_hotspots'])}, "
-            f"detected during {number(row['detection_duration_h'])} h<br>"
+            f"Hotspots: {number(row['n_hotspots'])}{duration}<br>"
             f"Exposed buildings: {number(row['n_buildings_exposed'])}<br>"
             f"Exposed dwellings: {number(row['n_dwellings_exposed'])}<br>"
             + self.severity_text(row))

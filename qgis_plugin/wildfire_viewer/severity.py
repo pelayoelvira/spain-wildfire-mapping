@@ -13,7 +13,7 @@ CLASSES = [
     ("high", 0.66, "#bd0026", "severity_pct_high"),
 ]
 NO_SEVERITY = "no severity"
-NO_SEVERITY_COLOR = "#bdbdbd"
+NO_SEVERITY_COLOR = "#4d4d4d"  # dark: most of these fires are small and must be seen on a map
 
 
 def class_expression(field: str = "severity_dnbr_mean") -> str:
