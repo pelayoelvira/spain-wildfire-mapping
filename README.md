@@ -92,13 +92,18 @@ It needs QGIS 3.34 or later and the server running (`pixi run serve`).
 2. In QGIS: *Plugins > Manage and Install Plugins > Install from ZIP*.
 3. Press the *Wildfire viewer* button, choose a community and a year, and press *Load fires*.
 4. Click on a fire to see its figures.
+5. For a fire over 500 ha, *Show severity raster* opens its dNBR raster, coloured pixel by pixel
+   with the same classes. Choose first the folder `data/processed/severity` in the settings of the
+   panel. The raster also covers the surroundings of the fire; the percentages only count the
+   burnt area in Spain.
 
-The address of the API is in the settings, at the bottom of the panel. The folder of the severity
-rasters is not used yet.
+The address of the API is also in the settings.
 
 ![Fires of 2023 in Asturias in the QGIS plugin](docs/screenshots/qgis_plugin_asturias_2023.png)
 
-*Background map: © OpenStreetMap contributors.*
+![Severity raster of the Valdés 2023 fire in the QGIS plugin](docs/screenshots/qgis_plugin_severity_valdes.png)
+
+*Background maps: © OpenStreetMap contributors.*
 
 ## Technologies
 

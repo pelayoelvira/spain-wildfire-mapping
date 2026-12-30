@@ -1,20 +1,31 @@
-"""Side panel of the plugin: choose a community and a year, load its fires and read their figures."""
+"""Side panel of the plugin.
+
+Choose a community and a year, load its fires, read their figures and see their severity raster.
+"""
+
+import math
+import os
 
 from qgis.core import (
     NULL,
     Qgis,
     QgsCategorizedSymbolRenderer,
+    QgsColorRampShader,
     QgsCoordinateTransform,
     QgsFillSymbol,
     QgsProject,
     QgsProperty,
+    QgsRasterLayer,
+    QgsRasterShader,
     QgsRectangle,
     QgsRendererCategory,
     QgsSettings,
+    QgsSingleBandPseudoColorRenderer,
     QgsSymbolLayer,
     QgsVectorLayer,
 )
 from qgis.gui import QgsDockWidget, QgsFileWidget
+from qgis.PyQt.QtGui import QColor
 from qgis.PyQt.QtWidgets import (
     QComboBox,
     QFormLayout,
@@ -27,7 +38,7 @@ from qgis.PyQt.QtWidgets import (
     QWidget,
 )
 
-from .severity import CLASSES, NO_SEVERITY, NO_SEVERITY_COLOR, class_expression
+from .severity import CLASSES, NO_SEVERITY, NO_SEVERITY_COLOR, class_expression, color_expression
 
 API_KEY = "wildfire_viewer/api_url"
 FOLDER_KEY = "wildfire_viewer/raster_folder"
@@ -57,6 +68,7 @@ class WildfireDock(QgsDockWidget):
         self.setObjectName("WildfireViewerDock")  # QGIS uses it to remember the position
         self.iface = iface
         self.layer_id = ""  # the fires layer on the map
+        self.raster_id = ""  # the severity raster on the map
 
         self.community = QComboBox()
         self.community.addItems(COMMUNITIES)
@@ -66,12 +78,16 @@ class WildfireDock(QgsDockWidget):
         button.clicked.connect(self.load_fires)
         self.summary = QLabel("Choose a community and a year.")
         self.fire = QLabel()
+        self.raster_button = QPushButton("Show severity raster")
+        self.raster_button.setEnabled(False)  # only for a selected fire with severity
+        self.raster_button.clicked.connect(self.show_raster)
         for label in (self.summary, self.fire):
             label.setWordWrap(True)
 
         content = QWidget()
         layout = QVBoxLayout(content)
-        for widget in (self.community, self.year, button, self.summary, self.fire):
+        for widget in (self.community, self.year, button, self.summary, self.fire,
+                       self.raster_button):
             layout.addWidget(widget)
         layout.addStretch()
         layout.addWidget(self.settings_box())
@@ -111,11 +127,14 @@ class WildfireDock(QgsDockWidget):
 
         QgsProject.instance().removeMapLayer(self.layer_id)  # nothing happens if it is not there
         self.layer_id = ""
+        self.remove_raster()
+        self.raster_button.setEnabled(False)
         self.fire.setText("")
         self.show_totals(place, totals)
         if not fires:
             return
         self.color_by_severity(layer)
+        self.mark_selected(layer, filled=True)
         layer.selectionChanged.connect(self.show_fire)
         QgsProject.instance().addMapLayer(layer)
         self.layer_id = layer.id()
@@ -134,16 +153,19 @@ class WildfireDock(QgsDockWidget):
             categories.append(QgsRendererCategory(name, symbol, name))
         layer.setRenderer(QgsCategorizedSymbolRenderer(class_expression(), categories))
 
-        # QGIS paints the selected fire yellow, like one more class: keep its colour, thicker outline
-        symbol = QgsFillSymbol.createSimple({"outline_color": "#404040", "outline_width": "1"})
-        names_colors = ", ".join(f"'{category.label()}', '{category.symbol().color().name()}'"
-                                 for category in categories)
+    def mark_selected(self, layer: QgsVectorLayer, filled: bool):
+        """Thicker outline for the selected fire, with the colour of its class or without fill.
+
+        By default QGIS paints it yellow, which looks like one more class.
+        """
+        symbol = QgsFillSymbol.createSimple({"outline_color": "#404040", "outline_width": "1",
+                                             "style": "solid" if filled else "no"})
         symbol.symbolLayer(0).setDataDefinedProperty(
-            QgsSymbolLayer.Property.FillColor,
-            QgsProperty.fromExpression(f"map_get(map({names_colors}), {class_expression()})"))
+            QgsSymbolLayer.Property.FillColor, QgsProperty.fromExpression(color_expression()))
         selection = layer.selectionProperties()
         selection.setSelectionSymbol(symbol)
         selection.setSelectionRenderingMode(Qgis.SelectionRenderingMode.CustomSymbol)
+        layer.triggerRepaint()
 
     def zoom_to(self, layer: QgsVectorLayer, fires: list):
         """Show all the fires, in the CRS of the map."""
@@ -157,6 +179,48 @@ class WildfireDock(QgsDockWidget):
         extent.scale(1.1)
         canvas.setExtent(extent)
         canvas.refresh()
+
+    # Severity raster
+
+    def show_raster(self):
+        """Open the dNBR raster of the selected fire, under its perimeter, and zoom to it."""
+        layer = QgsProject.instance().mapLayer(self.layer_id)
+        if layer is None:  # the user took the fires off the map
+            return
+        fire = layer.selectedFeatures()[0]
+        path = f"{self.raster_folder()}/{fire['fire_id']}_dnbr.tif"
+        if not self.raster_folder() or not os.path.exists(path):
+            self.iface.messageBar().pushWarning(
+                "Wildfire viewer", f"{fire['fire_id']}_dnbr.tif is not in the folder of the "
+                                   "severity rasters. Choose the folder in Settings.")
+            return
+        self.remove_raster()
+        raster = QgsRasterLayer(path, f"Severity {fire['fire_id']}")
+        self.color_raster(raster)
+        QgsProject.instance().addMapLayer(raster, False)  # False: we choose its position
+        fires_node = QgsProject.instance().layerTreeRoot().findLayer(self.layer_id)
+        group = fires_node.parent()
+        group.insertLayer(group.children().index(fires_node) + 1, raster)
+        self.raster_id = raster.id()
+        self.mark_selected(layer, filled=False)  # the fill would hide the raster
+        self.zoom_to(layer, [fire])
+
+    def color_raster(self, raster: QgsRasterLayer):
+        """Colour each pixel by its class: same thresholds and colours as the perimeters."""
+        upper_bounds = [lower for _, lower, _, _ in CLASSES[1:]] + [math.inf]
+        ramp = QgsColorRampShader()
+        ramp.setColorRampType(QgsColorRampShader.Type.Discrete)
+        ramp.setColorRampItemList([
+            QgsColorRampShader.ColorRampItem(upper, QColor(color), name)
+            for upper, (name, _, color, _) in zip(upper_bounds, CLASSES)])
+        shader = QgsRasterShader()
+        shader.setRasterShaderFunction(ramp)
+        raster.setRenderer(QgsSingleBandPseudoColorRenderer(raster.dataProvider(), 1, shader))
+
+    def remove_raster(self):
+        """Take the raster off the map, if there is one."""
+        QgsProject.instance().removeMapLayer(self.raster_id)
+        self.raster_id = ""
 
     # Figures
 
@@ -175,7 +239,11 @@ class WildfireDock(QgsDockWidget):
     def show_fire(self):
         """Figures of the fire selected on the map."""
         layer = QgsProject.instance().mapLayer(self.layer_id)
-        selected = layer.selectedFeatures() if layer else []
+        selected = layer.selectedFeatures()
+        self.remove_raster()  # it was the one of the previous fire
+        self.mark_selected(layer, filled=True)
+        self.raster_button.setEnabled(
+            len(selected) == 1 and selected[0]["severity_dnbr_mean"] != NULL)
         if len(selected) != 1:
             self.fire.setText("Select one fire to see its figures.")
             return

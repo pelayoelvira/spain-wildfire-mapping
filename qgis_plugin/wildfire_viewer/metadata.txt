@@ -2,7 +2,7 @@
 name=Wildfire viewer
 description=Wildfires in Spain 2017-2025 by autonomous community and year
 about=Client of the OGC API of the project spain-wildfire-mapping: choose a community and a year to see its fires, their burn severity and the exposed buildings.
-version=0.2.0
+version=0.3.0
 qgisMinimumVersion=3.34
 author=Pelayo Elvira Sánchez
 repository=https://github.com/pelayoelvira/spain-wildfire-mapping

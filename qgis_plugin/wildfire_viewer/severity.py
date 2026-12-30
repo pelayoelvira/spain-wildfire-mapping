@@ -22,3 +22,10 @@ def class_expression(field: str = "severity_dnbr_mean") -> str:
     for name, lower, _, _ in reversed(CLASSES[1:]):  # from the highest class down
         cases.append(f"WHEN \"{field}\" >= {lower} THEN '{name}'")
     return f"CASE {' '.join(cases)} ELSE '{CLASSES[0][0]}' END"
+
+
+def color_expression() -> str:
+    """QGIS expression that gives the colour of the class of each fire."""
+    colors = [(name, color) for name, _, color, _ in CLASSES] + [(NO_SEVERITY, NO_SEVERITY_COLOR)]
+    pairs = ", ".join(f"'{name}', '{color}'" for name, color in colors)
+    return f"map_get(map({pairs}), {class_expression()})"
