@@ -62,13 +62,33 @@ It first checks the two manual steps above and then runs 13 stages: `requirement
 `effis`, `firms`, `cadastres`, `overture`, `fires`, `hotspots`, `buildings`, `exposure`, `severity`,
 `results` and `publication`. It stops at the first stage that fails. Downloads and severity rasters
 already on disk are reused, so a run that was cut can be started again; with everything on disk it
-takes about 20 minutes. From zero, the downloads take
-about 2 hours (2.5 GB) and the severity of the 290 large fires several more, better overnight.
+takes about 20 minutes. From zero, the downloads take about 2 hours (2.5 GB) and the severity of the
+290 large fires several more, better overnight.
 
 **Overture release.** Overture only keeps its last two releases online. This project uses
 2026-12-16.0 (`OVERTURE_RELEASE` in `src/config.py`); when it is gone, the pipeline takes the latest
 one and shows a warning. The Overture figures may then change a little, but they are only a contrast
 in Navarre and the Basque Country: the building figures of the project come from the cadastres.
+
+### With Apache Airflow
+
+The same stages can be run from Airflow, which shows the state, duration and log of each one. The
+project does not need it: the command above does the same work.
+
+```bash
+pixi run airflow                 # start Airflow; stop it with Ctrl+C
+```
+
+Open <http://localhost:8080>, choose the DAG `wildfires_spain` and press *Trigger*. There is one task
+per stage, and each one waits only for the stages whose files it reads (`DEPENDENCIES` in
+`pipeline/wildfire_dag.py`). If one fails, only the ones that need it are not run. They run one at a
+time, to save memory. The stages that download data (`effis`, `firms`, `cadastres`, `overture`,
+`severity`) are tried once more after 5 minutes.
+
+This setup (`airflow standalone`, without password) is **only for local development**, not for
+production. The web only listens on this computer (`127.0.0.1`).
+
+![Complete run of the DAG in Airflow](docs/screenshots/airflow_dag.png)
 
 ## OGC API (pygeoapi)
 
@@ -137,7 +157,7 @@ The address of the API is also in the settings.
 ```
 ├── notebooks/     # exploration and figures
 ├── src/           # modules (ingest, transform, storage, exposure, raster)
-├── pipeline/      # stages of the project and the command that runs them in order
+├── pipeline/      # stages of the project, the command that runs them and the Airflow DAG
 ├── pygeoapi/      # OGC API configuration
 ├── qgis_plugin/   # QGIS plugin
 ├── tests/         # tests of the OGC API (pytest)

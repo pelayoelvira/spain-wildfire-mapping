@@ -8,6 +8,9 @@ version = "0.1.0"
 [tasks]
 # Whole project, stage by stage; "pixi run pipeline --from <stage>" starts at one stage
 pipeline = "python -m pipeline.run_pipeline"
+# Airflow at http://localhost:8080, only for local development: no password, so it must
+# listen only on this computer (127.0.0.1; the default is every network interface)
+airflow = { cmd = "airflow standalone", env = { AIRFLOW_HOME = "$PIXI_PROJECT_ROOT/data/airflow", PYTHONPATH = "$PIXI_PROJECT_ROOT", AIRFLOW__CORE__DAGS_FOLDER = "$PIXI_PROJECT_ROOT/pipeline", AIRFLOW__CORE__LOAD_EXAMPLES = "False", AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION = "False", AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS = "True", AIRFLOW__API__HOST = "127.0.0.1" } }
 # OGC API at http://localhost:5000: describe the API (OpenAPI document), then start the server.
 # "flask run" and not "pygeoapi serve", which always starts the debug mode of Flask.
 serve = { cmd = "pygeoapi openapi generate $PYGEOAPI_CONFIG --output-file $PYGEOAPI_OPENAPI && flask --app pygeoapi.flask_app run --host 127.0.0.1 --port 5000", env = { PYGEOAPI_CONFIG = "pygeoapi/pygeoapi-config.yml", PYGEOAPI_OPENAPI = "data/processed/publication/openapi.yml" } }
@@ -34,3 +37,4 @@ mapclassify = ">=2.11.0,<3"
 python-dotenv = ">=1.2.4,<2"
 pygeoapi = ">=0.25.0,<0.26"
 pytest = ">=9.2.0,<10"
+airflow = ">=3.4.1,<3.5"
