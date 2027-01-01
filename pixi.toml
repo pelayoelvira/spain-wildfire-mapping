@@ -6,6 +6,8 @@ platforms = ['linux-64']
 version = "0.1.0"
 
 [tasks]
+# Whole project, stage by stage; "pixi run pipeline --from <stage>" starts at one stage
+pipeline = "python -m pipeline.run_pipeline"
 # OGC API at http://localhost:5000: describe the API (OpenAPI document), then start the server.
 # "flask run" and not "pygeoapi serve", which always starts the debug mode of Flask.
 serve = { cmd = "pygeoapi openapi generate $PYGEOAPI_CONFIG --output-file $PYGEOAPI_OPENAPI && flask --app pygeoapi.flask_app run --host 127.0.0.1 --port 5000", env = { PYGEOAPI_CONFIG = "pygeoapi/pygeoapi-config.yml", PYGEOAPI_OPENAPI = "data/processed/publication/openapi.yml" } }

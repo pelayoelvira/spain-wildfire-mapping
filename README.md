@@ -51,6 +51,25 @@ Version used here: downloaded on 2026-12-16, files dated 2026-12-09, SHA-256
 `aefe8b246f733b716f26a5424917db6ad546f17899d71895bb022c6b74a0ff5e`. A newer version also works; the
 check only shows a warning.
 
+## Run the pipeline
+
+```bash
+pixi run pipeline                # every stage, in order
+pixi run pipeline --from fires   # from one stage to the end
+```
+
+It first checks the two manual steps above and then runs 13 stages: `requirements`, `boundaries`,
+`effis`, `firms`, `cadastres`, `overture`, `fires`, `hotspots`, `buildings`, `exposure`, `severity`,
+`results` and `publication`. It stops at the first stage that fails. Downloads and severity rasters
+already on disk are reused, so a run that was cut can be started again; with everything on disk it
+takes about 20 minutes. From zero, the downloads take
+about 2 hours (2.5 GB) and the severity of the 290 large fires several more, better overnight.
+
+**Overture release.** Overture only keeps its last two releases online. This project uses
+2026-12-16.0 (`OVERTURE_RELEASE` in `src/config.py`); when it is gone, the pipeline takes the latest
+one and shows a warning. The Overture figures may then change a little, but they are only a contrast
+in Navarre and the Basque Country: the building figures of the project come from the cadastres.
+
 ## OGC API (pygeoapi)
 
 The results are served as OGC API – Features collections: `fires` (one per fire), `ccaa` (totals
@@ -117,8 +136,8 @@ The address of the API is also in the settings.
 
 ```
 ├── notebooks/     # exploration and figures
-├── src/           # pipeline modules (ingest, transform, storage, exposure, raster)
-├── dags/          # Apache Airflow DAG
+├── src/           # modules (ingest, transform, storage, exposure, raster)
+├── pipeline/      # stages of the project and the command that runs them in order
 ├── pygeoapi/      # OGC API configuration
 ├── qgis_plugin/   # QGIS plugin
 ├── tests/         # tests of the OGC API (pytest)
