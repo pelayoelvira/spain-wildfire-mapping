@@ -45,7 +45,9 @@ def map_key() -> str:
     load_dotenv(config.ROOT_DIR / ".env")
     key = os.environ.get("FIRMS_MAP_KEY", "").strip()
     if not key:
-        raise RuntimeError("FIRMS_MAP_KEY is missing in .env")
+        raise RuntimeError(f"FIRMS key not found. Request a free one at\n"
+                           f"  {config.FIRMS_URL}/api/map_key/\nand save it in "
+                           f"{config.ROOT_DIR / '.env'} as\n  FIRMS_MAP_KEY=your_key")
     return key
 
 

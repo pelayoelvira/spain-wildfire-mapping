@@ -180,8 +180,10 @@ CATASTRO_FORAL_CRS = {"navarre": "EPSG:4258", "bizkaia": "EPSG:4258",
                       "alava": "EPSG:4258", "gipuzkoa": "EPSG:3042"}
 STAC_URL = "https://earth-search.aws.element84.com/v1"
 # Overture Maps buildings (contrast source in Navarre and the Basque Country):
-# cloud GeoParquet on S3, read in place with DuckDB. The release is taken from
-# the STAC catalog (only the last two releases stay online) and stored with the data.
+# cloud GeoParquet on S3, read in place with DuckDB. The release is fixed so that the
+# contrast figures can be reproduced, but only the last two stay online: when it is
+# gone, the latest one is used and those figures may change a little.
+OVERTURE_RELEASE = "2026-12-16.0"
 OVERTURE_STAC_URL = "https://stac.overturemaps.org/catalog.json"
 OVERTURE_BUILDINGS_S3 = "s3://overturemaps-us-west-2/release/{release}/theme=buildings/type=building/*"
 OVERTURE_S3_REGION = "us-west-2"

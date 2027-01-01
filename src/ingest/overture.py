@@ -3,8 +3,8 @@
 Contrast source only (the figures come from the cadastres). Overture publishes
 its buildings as GeoParquet on S3; DuckDB reads them in place and, thanks to the
 `bbox` column, only the row groups that touch the area are transferred. The
-release is resolved from Overture's STAC catalog and kept in the file name and
-metadata, because only the last two releases stay online.
+release is fixed in config.py and kept in the file name and metadata. Only the last
+two releases stay online; if ours is gone, the latest one is used.
 
 Run: pixi run python -m src.ingest.overture
 """
@@ -24,11 +24,22 @@ from src.ingest.effis import first_cut_zones
 log = logging.getLogger(__name__)
 
 
-def latest_release() -> str:
-    """Id of the latest Overture release (e.g. '2026-12-16.0') from its STAC catalog."""
+def available_release() -> str:
+    """The release of the project if Overture still serves it, otherwise the latest one."""
     r = requests.get(config.OVERTURE_STAC_URL, timeout=60)
     r.raise_for_status()
-    return r.json()["latest"]
+    catalog = r.json()
+    online = [link["href"] for link in catalog["links"] if link["rel"] == "child"]
+    if any(f"/{config.OVERTURE_RELEASE}/" in href for href in online):
+        return config.OVERTURE_RELEASE
+    log.warning("Overture release %s is no longer online, using %s: the contrast figures "
+                "may change a little", config.OVERTURE_RELEASE, catalog["latest"])
+    return catalog["latest"]
+
+
+def extract_path(release: str) -> Path:
+    """File of the extract of one release."""
+    return config.OVERTURE_DIR / f"buildings_navarre_basque_{release}.parquet"
 
 
 def contrast_zones(effis_file: Path) -> gpd.GeoDataFrame:
@@ -40,9 +51,15 @@ def contrast_zones(effis_file: Path) -> gpd.GeoDataFrame:
     return zones[zones.intersects(region)].reset_index(drop=True)
 
 
-def extract_overture(effis_file: Path, release: str | None = None) -> Path:
-    """Overture buildings touching the contrast zones, saved as GeoParquet (EPSG:4326)."""
-    release = release or latest_release()
+def extract_overture(effis_file: Path) -> Path:
+    """Overture buildings touching the contrast zones, saved as GeoParquet (EPSG:4326).
+
+    The extract of the release of the project is reused if it is on disk.
+    """
+    if extract_path(config.OVERTURE_RELEASE).exists():
+        log.info("Reusing the extract of release %s", config.OVERTURE_RELEASE)
+        return extract_path(config.OVERTURE_RELEASE)
+    release = available_release()
     zones = contrast_zones(effis_file)
     west, south, east, north = (float(x) for x in zones.total_bounds)
     log.info("Release %s, %d fire zones, bbox %.3f %.3f %.3f %.3f",
@@ -82,7 +99,7 @@ def extract_overture(effis_file: Path, release: str | None = None) -> Path:
         "n_fire_zones": len(zones),
         "extracted_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     })
-    out = config.OVERTURE_DIR / f"buildings_navarre_basque_{release}.parquet"
+    out = extract_path(release)
     out.parent.mkdir(parents=True, exist_ok=True)
     buildings.to_parquet(out)
     log.info("%d buildings in %.1f min -> %s (%.1f MB)", len(buildings), minutes, out,
